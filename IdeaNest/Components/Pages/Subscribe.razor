@@ -1,0 +1,52 @@
+﻿@page "/subscribe"
+@using MudBlazor
+@using IdeaNest.Components.Services
+@inject NewsletterService NewsletterService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="py-10">
+    <MudText Typo="Typo.h5" Class="mb-4">Subscribe to our Newsletter</MudText>
+
+    <MudForm @ref="form" OnValidSubmit="HandleSubscribe">
+        <MudTextField @bind-Value="email" Label="Email Address" Required="true" Type="email" />
+        <MudButton Type="Submit" Variant="Variant.Filled" Color="Color.Primary" Class="mt-4">Subscribe</MudButton>
+    </MudForm>
+</MudContainer>
+
+@code {
+    private string email = string.Empty;
+    private MudForm form;
+    private bool success;
+
+    private async Task HandleSubscribe()
+    {
+        try
+        {
+            // Check if already subscribed
+            var existingSubscriber = await NewsletterService.GetSubscribersByEmailAsync(email);
+            if (existingSubscriber != null)
+            {
+                Snackbar.Add("You're already subscribed to our newsletter!", Severity.Warning);
+                return;
+            }
+
+            // Add new subscriber
+            var success = await NewsletterService.SubscribersAsync(email);
+
+            Snackbar.Add(success
+                ? "You're subscribed successfully!"
+                : "Subscription failed. Please try again later.",
+                success ? Severity.Success : Severity.Error);
+
+            if (success)
+            {
+                email = string.Empty;
+            await form.ResetAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+}

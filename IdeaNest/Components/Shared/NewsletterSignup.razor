@@ -1,0 +1,56 @@
+﻿@using MudBlazor
+@using IdeaNest.Components.Services
+@inject NewsletterService NewsletterService
+@inject ISnackbar Snackbar
+
+<MudPaper Class="p-6 rounded-xl shadow-lg bg-surface mt-10 fade-in">
+    <MudText Typo="Typo.h5" GutterBottom="true" Class="font-semibold text-center">
+        
+        Subscribe to Our Newsletter
+    </MudText>
+
+    <MudText Typo="Typo.body2" Align="Align.Center" Class="mb-4">
+        Stay updated with our latest articles, tips, and community news.
+    </MudText>
+
+    <MudForm @ref="_form" Class="flex flex-col items-center gap-3">
+        <MudTextField @bind-Value="_email" Placeholder="Enter your email..."
+                      Required="true" Type="email" Class="w-72" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Email" />
+
+        <MudButton OnClick="Subscribe" Color="Color.Primary" Variant="Variant.Filled" Disabled="@IsProcessing">
+            @if (IsProcessing)
+            {
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Inherit" Class="mr-2" />
+            }
+            Subscribe
+        </MudButton>
+    </MudForm>
+</MudPaper>
+
+@code {
+    private MudForm _form;
+    private string _email = string.Empty;
+    private bool IsProcessing = false;
+
+    private async Task Subscribe()
+    {
+        await _form.Validate();
+        if (!_form.IsValid) return;
+
+        IsProcessing = true;
+
+        var success = await NewsletterService.SubscribersAsync(_email);
+        if (success)
+        {
+            Snackbar.Add("✅ You're now subscribed!", Severity.Success);
+            _email = string.Empty;
+        }
+        else
+        {
+            Snackbar.Add("⚠️ Subscription failed. Try again later.", Severity.Error);
+        }
+
+        IsProcessing = false;
+    }
+}

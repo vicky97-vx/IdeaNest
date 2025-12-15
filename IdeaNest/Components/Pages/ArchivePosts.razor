@@ -1,0 +1,59 @@
+﻿@page "/archive/{year:int}/{month:int}"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using MudBlazor
+@inject PostService PostService
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-16">
+    <MudText Typo="Typo.h4" Class="mb-6 font-semibold">Posts from @MonthName @Year</MudText>
+
+    @if (IsLoading)
+    {
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (Posts.Any())
+    {
+        <MudGrid Spacing="3">
+            @foreach (var post in Posts)
+            {
+                <MudItem xs="12" sm="6" md="4">
+                    <MudCard>
+                        <MudCardContent>
+                            <MudText Typo="Typo.h6">@post.Title</MudText>
+                            <MudText Typo="Typo.body2" Class="text-gray-600">@post.Summary</MudText>
+                        </MudCardContent>
+                        <MudCardActions>
+                            <MudButton Variant="Variant.Text" Href=$"/blog/{post.Id}" EndIcon="@Icons.Material.Filled.ArrowForward">
+                                Read More
+                            </MudButton>
+                        </MudCardActions>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info">No posts found for this month.</MudAlert>
+    }
+</MudContainer>
+
+@code {
+    [Parameter] public int Year { get; set; }
+    [Parameter] public int Month { get; set; }
+
+    private List<BlogPost> Posts = new();
+    private bool IsLoading = true;
+    private string MonthName => new DateTime(Year, Month, 1).ToString("MMMM");
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (allPosts, _) = await PostService.GetPostsWithCountAsync();
+        Posts = allPosts
+            .Where(p => p.CreatedOn.Year == Year && p.CreatedOn.Month == Month)
+            .OrderByDescending(p => p.CreatedOn)
+            .ToList();
+
+        IsLoading = false;
+    }
+}

@@ -1,0 +1,39 @@
+﻿@page "/admin/site-settings"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject SiteSettings SiteSettings 
+@inject SiteSettingsService SettingsService
+
+<h3>Site Settings</h3>
+
+<EditForm Model="@settings" OnValidSubmit="SaveSettings">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div>
+        <label>Site Title:</label>
+        <InputText @bind-Value="settings.Title" />
+    </div>
+
+    <div>
+        <label>Description:</label>
+        <InputTextArea @bind-Value="settings.Description" />
+    </div>
+
+    <button type="submit">Save</button>
+</EditForm>
+
+@code {
+    private SiteSettings settings = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        settings = await SettingsService.GetSettingsAsync();
+    }
+
+    private async Task SaveSettings()
+    {
+        await SettingsService.UpdateSettingsAsync(settings);
+    }
+}

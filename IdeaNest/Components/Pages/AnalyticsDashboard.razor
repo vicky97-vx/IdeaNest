@@ -1,0 +1,80 @@
+﻿@page "/analytics"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject AnalyticsService AnalyticsService
+
+<MudContainer Class="pa-6">
+    <MudText Typo="Typo.h4" Class="mb-4">Blog Analytics</MudText>
+
+    <!-- Post selector -->
+    <MudSelect T="Guid" Label="Select Post" @bind-Value="SelectedPostId" Class="mb-4" Dense="true" FullWidth="true">
+        @foreach (var post in AnalyticsData)
+        {
+            <MudSelectItem Value="@post.PostId">@post.Title</MudSelectItem>
+        }
+    </MudSelect>
+
+    @if (SelectedAnalytics != null)
+    {
+        <MudGrid>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4">
+                    <MudText Typo="Typo.h6">Total Views</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Primary">@SelectedAnalytics.Views</MudText>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4">
+                    <MudText Typo="Typo.h6">Total Comments</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Secondary">@SelectedAnalytics.Comments</MudText>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4">
+                    <MudText Typo="Typo.h6">Reactions</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Tertiary">@SelectedAnalytics.Reactions</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+</MudContainer>
+
+@code {
+    private List<PostAnalyticsDto> AnalyticsData = new();
+    private PostAnalyticsDto? SelectedAnalytics;
+
+    private Guid _selectedPostId = Guid.Empty;
+    private Guid SelectedPostId
+    {
+        get => _selectedPostId;
+        set
+        {
+            if (_selectedPostId != value)
+            {
+                _selectedPostId = value;
+                _ = LoadAnalytics(value);
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        AnalyticsData = await AnalyticsService.GetPostAnalyticsAsync();
+
+        if (AnalyticsData.Any())
+        {
+            SelectedPostId = AnalyticsData.First().PostId;
+            SelectedAnalytics = AnalyticsData.First();
+        }
+    }
+
+    private Task LoadAnalytics(Guid postId)
+    {
+        SelectedAnalytics = AnalyticsData.FirstOrDefault(a => a.PostId == postId);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+}

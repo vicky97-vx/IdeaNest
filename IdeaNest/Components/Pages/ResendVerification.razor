@@ -1,0 +1,88 @@
+﻿@page "/resend-verification"
+@using IdeaNest.Components.Services
+@using MudBlazor
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.ExtraSmall" Class="mt-10">
+    <MudPaper Class="pa-6" Elevation="6">
+        <MudText Typo="Typo.h5" Align="Align.Center" Class="mb-4">Resend Verification Email</MudText>
+
+        <MudText Typo="Typo.body2" Class="mb-4" Align="Align.Center">
+            Enter your email address to receive a new verification email.
+        </MudText>
+
+        <MudTextField @bind-Value="email" Label="Email" Variant="Variant.Outlined" Required="true" Class="mb-3" />
+
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ResendEmailAsync" Style="justify-content:center; align-items: center; margin-left: 35px;">
+            @if (isLoading)
+            {
+                <MudProgressCircular Indeterminate="true" Class="me-2" >
+                Sending...
+                </MudProgressCircular>
+            }
+            else
+            {
+                <MudText>Resend Email</MudText>
+                
+            }
+        </MudButton>
+
+        <MudSlideTransition>
+            @if (successMessage != null)
+            {
+                <MudAlert Severity="Severity.Success" Class="mt-3 animate-fade">
+                    @successMessage
+                </MudAlert>
+            }
+        </MudSlideTransition>
+
+        <MudSlideTransition>
+            @if (errorMessage != null)
+            {
+                <MudAlert Severity="Severity.Error" Class="mt-3 animate-fade">
+                    @errorMessage
+                </MudAlert>
+            }
+        </MudSlideTransition>
+
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo("/login"))">
+            Back To Login
+
+        </MudButton>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string email = string.Empty;
+    private string? successMessage;
+    private string? errorMessage;
+    private bool isLoading = false;
+
+    private async Task ResendEmailAsync()
+    {
+        successMessage = null;
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            errorMessage = "Please enter your email address.";
+            return;
+        }
+
+        try
+        {
+            isLoading = true;
+            await AuthService.ResendVerificationEmailAsync(email);
+            successMessage = "Verification email resent successfully! Please check your inbox.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

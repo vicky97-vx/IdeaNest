@@ -1,0 +1,133 @@
+﻿@* @page "/admin/scheduled-posts"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject PostService PostService
+@inject ISnackbar Snackbar
+
+<MudPaper Class="pa-6 mt-4" Elevation="2">
+    <MudText Typo="Typo.h5" GutterBottom>📅 Scheduled Posts</MudText>
+    <MudDivider Class="mb-4" />
+
+    @if (IsLoading)
+    {
+        <MudProgressCircular Indeterminate Color="Color.Primary" />
+    }
+    else if (ScheduledPosts == null || ScheduledPosts.Count == 0)
+    {
+        <MudText Color="Color.Secondary">No posts are currently scheduled.</MudText>
+    }
+    else
+    {
+        <MudTable Items="ScheduledPosts" Hover="true" Bordered="true" Striped="true" Dense="true">
+            <HeaderContent>
+                <MudTh>Title</MudTh>
+                <MudTh>Author</MudTh>
+                <MudTh>Scheduled Date</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd>@context.Title</MudTd>
+                <MudTd>@context.Author</MudTd>
+                <MudTd>@context.ScheduledPublishDate?.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</MudTd>
+                <MudTd>
+                    @if (context.IsPublished)
+                    {
+                        <MudChip T="String" Color="Color.Success" Variant="Variant.Filled" Size="Size.Small">Published</MudChip>
+                    }
+                    else if (context.ScheduledPublishDate.HasValue && context.ScheduledPublishDate < DateTime.UtcNow)
+                    {
+                        <MudChip T="String" Color="Color.Warning" Variant="Variant.Filled" Size="Size.Small">Missed</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="String" Color="Color.Info" Variant="Variant.Filled" Size="Size.Small">Scheduled</MudChip>
+                    }
+                </MudTd>
+                <MudTd>
+                    @if (!context.IsPublished)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="@(() => PublishNowAsync(context.Id))">
+                            <MudIcon Icon="@Icons.Material.Filled.Publish" /> Publish Now
+                        </MudButton>
+
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Class="ml-2" OnClick="@(() => CancelScheduleAsync(context.Id))">
+                            <MudIcon Icon="@Icons.Material.Filled.Cancel" /> Cancel
+                        </MudButton>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudPaper>
+
+@code {
+    private List<BlogPost> ScheduledPosts = new();
+    private bool IsLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadScheduledPostsAsync();
+    }
+
+    private async Task LoadScheduledPostsAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            ScheduledPosts = await PostService.GetScheduledPostsAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading scheduled posts: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task PublishNowAsync(Guid postId)
+    {
+        try
+        {
+            var success = await PostService.ForcePublishPostAsync(postId);
+            if (success)
+            {
+                Snackbar.Add("Post published successfully.", Severity.Success);
+                await LoadScheduledPostsAsync();
+            }
+            else
+            {
+                Snackbar.Add("Failed to publish post.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task CancelScheduleAsync(Guid postId)
+    {
+        try
+        {
+            var success = await PostService.CancelScheduledPostAsync(postId);
+            if (success)
+            {
+                Snackbar.Add("Schedule cancelled successfully.", Severity.Success);
+                await LoadScheduledPostsAsync();
+            }
+            else
+            {
+                Snackbar.Add("Failed to cancel schedule.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+} *@

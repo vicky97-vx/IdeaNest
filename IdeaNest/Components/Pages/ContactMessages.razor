@@ -1,0 +1,131 @@
+﻿@page "/contact-messages"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject ContactService ContactService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-8 px-4 fade-in">
+    <MudPaper Elevation="3" Class="p-6 rounded-2xl shadow-lg bg-surface">
+
+        <MudText Typo="Typo.h4" GutterBottom="true" Class="font-semibold mb-4 text-primary">
+            Contact Messages Management
+        </MudText>
+
+        <MudDivider Class="mb-4" />
+
+        @if (IsLoading)
+        {
+            <div class="flex justify-center py-10">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+            </div>
+        }
+        else if (Messages == null || !Messages.Any())
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Elevation="1" Class="my-6">
+                No messages found.
+            </MudAlert>
+        }
+        else
+        {
+            <MudTable Items="Messages" Hover="true" Bordered="true" Striped="true" Dense="true">
+                <HeaderContent>
+                    <MudTh>Email</MudTh>
+                    <MudTh>Subject</MudTh>
+                    <MudTh>Message</MudTh>
+                    <MudTh>Date</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+
+                <RowTemplate>
+                    <MudTd>@context.Email</MudTd>
+                    <MudTd>@context.Subject</MudTd>
+                    <MudTd>@context.Message</MudTd>
+                    <MudTd>@context.CreatedOn.ToLocalTime().ToString("g")</MudTd>
+
+                    <MudTd>
+                        @if (context.IsResolved)
+                        {
+                            <MudChip T="string" Color="Color.Success" Variant="Variant.Filled" Label="true">Resolved</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Color="Color.Warning" Variant="Variant.Filled" Label="true">Pending</MudChip>
+                        }
+                    </MudTd>
+
+                    <MudTd>
+                        <MudTooltip Text="Mark as Resolved">
+                            <MudIconButton Icon="@Icons.Material.Filled.CheckCircle"
+                                           Color="Color.Success"
+                                           Disabled="context.IsResolved"
+                                           OnClick="@(() => MarkResolvedAsync(context))" />
+                        </MudTooltip>
+
+                        <MudTooltip Text="Delete Message">
+                            <MudIconButton Icon="@Icons.Material.Filled.DeleteForever"
+                                           Color="Color.Error"
+                                           OnClick="@(() => DeleteMessageAsync(context))" />
+                        </MudTooltip>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private List<ContactMessage> Messages = new();
+    private bool IsLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMessagesAsync();
+    }
+
+    private async Task LoadMessagesAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            Messages = await ContactService.GetAllMessagesAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading messages: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task MarkResolvedAsync(ContactMessage msg)
+    {
+        try
+        {
+            await ContactService.MarkAsResolvedAsync(msg.Id);
+            msg.IsResolved = true;
+            Snackbar.Add("✅ Message marked as resolved", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task DeleteMessageAsync(ContactMessage msg)
+    {
+        try
+        {
+            await ContactService.DeleteMessageAsync(msg.Id);
+            Messages.Remove(msg);
+            Snackbar.Add("🗑️ Message deleted", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error deleting message: {ex.Message}", Severity.Error);
+        }
+    }
+}

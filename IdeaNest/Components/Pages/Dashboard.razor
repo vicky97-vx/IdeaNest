@@ -1,0 +1,152 @@
+﻿@page "/dashboard"
+@using MudBlazor
+@using MudBlazor.Charts
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject PostService PostService
+@inject TagService TagService
+@inject CategoryService CategoryService
+@inject UserService UserService
+
+<MudContainer MaxWidth="MaxWidth.False" Class="pa-6">
+
+    <!-- Page Title -->
+    <MudText Typo="Typo.h4" Class="mb-4"> Dashboard</MudText>
+
+    <!-- Summary Cards -->
+    <MudGrid Spacing="3" Class="mb-6">
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Class="pa-4 mud-elevation-6 hover-scale">
+                <MudIcon Icon="@Icons.Material.Filled.Article" Color="Color.Primary" Size="Size.Large" />
+                <MudText Typo="Typo.h6">Total Posts</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Primary">@TotalPosts</MudText>
+            </MudCard>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Class="pa-4 mud-elevation-6 hover-scale">
+                <MudIcon Icon="@Icons.Material.Filled.Label" Color="Color.Secondary" Size="Size.Large" />
+                <MudText Typo="Typo.h6">Tags</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Secondary">@TotalTags</MudText>
+            </MudCard>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Class="pa-4 mud-elevation-6 hover-scale">
+                <MudIcon Icon="@Icons.Material.Filled.Category" Color="Color.Info" Size="Size.Large" />
+                <MudText Typo="Typo.h6">Categories</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Info">@TotalCategories</MudText>
+            </MudCard>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Class="pa-4 mud-elevation-6 hover-scale">
+                <MudIcon Icon="@Icons.Material.Filled.Group" Color="Color.Success" Size="Size.Large" />
+                <MudText Typo="Typo.h6">Users</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Success">@TotalUsers</MudText>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+
+    <!-- Charts -->
+    <MudGrid Spacing="3" Class="mb-6">
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-2">Posts Over Time</MudText>
+                <MudChart ChartType="ChartType.Line"
+                          Labels="@PostsLabels"
+                          ChartSeries="@PostsSeries" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-2">Tag Usage</MudText>
+                <MudChart ChartType="ChartType.Pie"
+                          Labels="@TagLabels"
+                          ChartSeries="@TagSeries" />
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <!-- Recent Posts -->
+    <MudPaper Class="pa-4">
+        <MudText Typo="Typo.h6" Class="mb-3">Recent Posts</MudText>
+        <MudTable Items="@RecentPosts" Hover="true" Dense="true" Striped="true" Bordered="true">
+            <HeaderContent>
+                <MudTh>Title</MudTh>
+                <MudTh>Author</MudTh>
+                <MudTh>Date</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Title</MudTd>
+                <MudTd>@context.Author</MudTd>
+                <MudTd>@context.CreatedOn.ToShortDateString()</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+
+</MudContainer>
+
+@code {
+    // Summary stats
+    private int TotalPosts;
+    private int TotalTags;
+    private int TotalCategories;
+    private int TotalUsers;
+
+    // Charts
+    private string[] PostsLabels = Array.Empty<string>();
+    private List<ChartSeries> PostsSeries = new();
+
+    private string[] TagLabels = Array.Empty<string>();
+    private List<ChartSeries> TagSeries = new();
+
+    // Recent posts
+    private List<BlogPost> RecentPosts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var posts = await PostService.GetAllPostsAsync();
+        var tags = await TagService.GetAllTagsAsync();
+        var categories = await CategoryService.GetAllCategoriesAsync();
+        var users = await UserService.GetAllCurrentUsersAsync();
+
+        TotalPosts = posts.Count;
+        TotalTags = tags.Count;
+        TotalCategories = categories.Count;
+        TotalUsers = users.Count;
+
+        // Recent 5 posts
+        RecentPosts = posts
+            .OrderByDescending(p => p.CreatedOn)
+            .Take(5)
+            .ToList();
+
+        // Posts over time (grouped by month)
+        PostsLabels = posts
+            .GroupBy(p => p.CreatedOn.ToString("MMM"))
+            .OrderBy(g => g.Key)
+            .Select(g => g.Key)
+            .ToArray();
+
+        PostsSeries = new()
+        {
+            new ChartSeries
+            {
+                Name = "Posts",
+                Data = posts.GroupBy(p => p.CreatedOn.ToString("MMM"))
+                            .OrderBy(g => g.Key)
+                            .Select(g => (double)g.Count())
+                            .ToArray()
+            }
+        };
+
+        // Tag usage
+        TagLabels = tags.Select(t => t.Name).ToArray();
+        TagSeries = new()
+        {
+            new ChartSeries
+            {
+                Name = "Tags",
+                Data = tags.Select(t => (double)t.UsageCount).ToArray()
+            }
+        };
+    }
+}

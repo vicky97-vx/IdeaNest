@@ -1,0 +1,66 @@
+﻿@page "/contact"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject ContactService ContactService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-10 fade-in">
+    <MudPaper Elevation="3" Class="p-6 rounded-2xl shadow-lg bg-surface">
+
+        <MudText Typo="Typo.h4" GutterBottom="true" Class="font-semibold mb-4 text-primary">
+            Contact Us
+        </MudText>
+
+        <MudText Typo="Typo.subtitle1" Class="mb-6">
+            We'd love to hear from you! Please fill out the form below and we’ll get back to you soon.
+        </MudText>
+
+        <EditForm Model="@ContactForm" OnValidSubmit="@HandleSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <MudTextField @bind-Value="ContactForm.Name" Label="Your Name" For="@(() => ContactForm.Name)" Required="true" Class="mb-4" />
+            <MudTextField @bind-Value="ContactForm.Email" Label="Email Address" For="@(() => ContactForm.Email)" Required="true" Class="mb-4" />
+            <MudTextField @bind-Value="ContactForm.Subject" Label="Subject" For="@(() => ContactForm.Subject)" Required="true" Class="mb-4" />
+            <MudTextField @bind-Value="ContactForm.Message" Label="Message" For="@(() => ContactForm.Message)" Lines="5" Required="true" Class="mb-4" />
+
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Type="Submit" Disabled="@IsSubmitting">
+                @if (IsSubmitting)
+                {
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                    <span>Sending..</span>
+                }
+                else
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.Send" Class="mr-2" />
+                    <span>Send Message</span>
+                }
+            </MudButton> 
+        </EditForm>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private ContactMessage ContactForm = new();
+    private bool IsSubmitting = false;
+   
+
+    private async Task HandleSubmit()
+    {
+        try
+        {
+            IsSubmitting = true;
+            await ContactService.AddMessageAsync(ContactForm);
+            Snackbar.Add("✅ Message sent successfully!", Severity.Success);
+            ContactForm = new(); // reset form
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error sending message: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+}

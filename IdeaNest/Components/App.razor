@@ -1,0 +1,42 @@
+﻿@namespace IdeaNest
+@using IdeaNest.Components.Layout
+@using IdeaNest.Components.Services
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthService AuthService
+
+<CascadingAuthenticationState>
+    <Router AppAssembly="@typeof(App).Assembly">
+        <Found Context="routeData">
+            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+        <NotFound>
+            <PageTitle>Not Found</PageTitle>
+            <LayoutView Layout="@typeof(MainLayout)">
+                <p>Sorry, there’s nothing at this address.</p>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</CascadingAuthenticationState>
+
+@code {
+    
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await AuthService.InitializeSupabaseSessionAsync();
+                // await AuthService.RestoreSupabaseSessionAsync();
+                Console.WriteLine("✅ Supabase session restored after render.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"⚠️ Supabase session restore failed: {ex.Message}");
+            }
+        }
+    }
+}

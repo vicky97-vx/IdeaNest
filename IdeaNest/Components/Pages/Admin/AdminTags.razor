@@ -1,0 +1,103 @@
+﻿@page "/admin/tags"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using MudBlazor
+@inject SupabaseService SupabaseService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+
+<MudPaper Class="pa-4">
+    <MudText Typo="Typo.h5" GutterBottom="true">Manage Tags</MudText>
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@AddTag">
+        <MudIcon Icon="@Icons.Material.Filled.AddCircle" /> Add Tag
+    </MudButton>
+
+    <MudTable Items="_tags" Hover="true" Bordered="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Created</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Name</MudTd>
+            <MudTd>@context.CreatedOn.ToString("g")</MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Info" OnClick="() => EditTag(context)" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => ConfirmDelete(context)" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+</MudPaper>
+
+<MudDialog @bind-IsVisible="_isDialogOpen" MaxWidth="MaxWidth.Small">
+    <DialogContent>
+        <MudText Typo="Typo.h6">@(_editTag.Id == Guid.Empty ? "Add Tag" : "Edit Tag")</MudText>
+        <MudTextField Label="Name" @bind-Value="_editTag.Name" Required="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="@SaveTag">Save</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="() => _isDialogOpen = false">Cancel</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<Tag> _tags = new();
+    private Tag _editTag = new();
+    private bool _isDialogOpen;
+
+    protected override async Task OnInitializedAsync() => await LoadTags();
+
+    private async Task LoadTags()
+    {
+        var response = await SupabaseService.Client.From<Tag>().Get();
+        _tags = response.Models;
+    }
+
+    private void AddTag()
+    {
+        _editTag = new Tag();
+        _isDialogOpen = true;
+    }
+
+    private void EditTag(Tag tag)
+    {
+        _editTag = new Tag { Id = tag.Id, Name = tag.Name };
+        _isDialogOpen = true;
+    }
+
+    private async Task SaveTag()
+    {
+        if (string.IsNullOrWhiteSpace(_editTag.Name))
+        {
+            Snackbar.Add("Name is required", Severity.Warning);
+            return;
+        }
+
+        if (_editTag.Id == Guid.Empty)
+            await SupabaseService.Client.From<Tag>().Insert(_editTag);
+        else
+            await SupabaseService.Client.From<Tag>().Update(_editTag);
+
+        _isDialogOpen = false;
+        Snackbar.Add("Tag saved successfully", Severity.Success);
+        await LoadTags();
+    }
+
+    private async Task ConfirmDelete(Tag tag)
+    {
+        bool? result = await DialogService.ShowMessageBox(
+            "Confirm Delete",
+            $"Are you sure you want to delete '{tag.Name}'?",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (result == true)
+        {
+            await SupabaseService.Client.From<Tag>().Delete(tag);
+            Snackbar.Add("Tag deleted", Severity.Info);
+            await LoadTags();
+        }
+    }
+}
+

@@ -1,0 +1,113 @@
+﻿@page "/admin/categories"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using MudBlazor
+@inject SupabaseService SupabaseService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+
+<MudPaper Class="pa-4">
+    <MudText Typo="Typo.h5" GutterBottom="true">Manage Categories</MudText>
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@AddCategory">
+        <MudIcon Icon="@Icons.Material.Filled.AddCircle" /> Add Category
+    </MudButton>
+
+    <MudTable Items="_categories" Hover="true" Bordered="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Description</MudTh>
+            <MudTh>Created</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Name</MudTd>
+            <MudTd>@context.Description</MudTd>
+            <MudTd>@context.CreatedOn.ToString("g")</MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Info" OnClick="() => EditCategory(context)" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => ConfirmDelete(context)" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+</MudPaper>
+
+<MudDialog @bind-IsVisible="_isDialogOpen" MaxWidth="MaxWidth.Small">
+    <DialogContent>
+        <MudText Typo="Typo.h6">@(_editCategory.Id == Guid.Empty ? "Add Category" : "Edit Category")</MudText>
+        <MudTextField Label="Name" @bind-Value="_editCategory.Name" Required="true" />
+        <MudTextField Label="Description" @bind-Value="_editCategory.Description" Lines="2" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="@SaveCategory">Save</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="() => _isDialogOpen = false">Cancel</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<Category> _categories = new();
+    private Category _editCategory = new();
+    private bool _isDialogOpen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCategories();
+    }
+
+    private async Task LoadCategories()
+    {
+        var response = await SupabaseService.Client.From<Category>().Get();
+        _categories = response.Models;
+    }
+
+    private void AddCategory()
+    {
+        _editCategory = new Category();
+        _isDialogOpen = true;
+    }
+
+    private void EditCategory(Category category)
+    {
+        _editCategory = new Category
+        {
+            Id = category.Id,
+            Name = category.Name,
+            Description = category.Description
+        };
+        _isDialogOpen = true;
+    }
+
+    private async Task SaveCategory()
+    {
+        if (string.IsNullOrWhiteSpace(_editCategory.Name))
+        {
+            Snackbar.Add("Name is required", Severity.Warning);
+            return;
+        }
+
+        if (_editCategory.Id == Guid.Empty)
+            await SupabaseService.Client.From<Category>().Insert(_editCategory);
+        else
+            await SupabaseService.Client.From<Category>().Update(_editCategory);
+
+        _isDialogOpen = false;
+        Snackbar.Add("Category saved successfully", Severity.Success);
+        await LoadCategories();
+    }
+
+    private async Task ConfirmDelete(Category category)
+    {
+        bool? result = await DialogService.ShowMessageBox(
+            "Confirm Delete",
+            $"Are you sure you want to delete '{category.Name}'?",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (result == true)
+        {
+            await SupabaseService.Client.From<Category>().Delete(category);
+            Snackbar.Add("Category deleted", Severity.Info);
+            await LoadCategories();
+        }
+    }
+}

@@ -1,0 +1,281 @@
+﻿@* @page "/manage-subscribers"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using MudBlazor
+@inject NewsletterService NewsletterService
+@inject EmailService EmailService
+@inject ISnackbar Snackbar
+
+
+<MudPaper Class="pa-6 mt-4" Elevation="2">
+    <MudText Typo="Typo.h5" GutterBottom>Newsletter Subscribers</MudText>
+    <MudDivider Class="mb-4" />
+
+    @if (IsLoading)
+    {
+        <MudProgressCircular Indeterminate Color="Color.Primary" />
+    }
+    else if (Subscribers == null || Subscribers.Count == 0)
+    {
+        <MudText>No subscribers found.</MudText>
+    }
+    else
+    {
+        <MudTable Items="Subscribers" Hover="true" Bordered="true" Striped="true">
+            <HeaderContent>
+                <MudTh>Email</MudTh>
+                <MudTh>Subscribed On</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Email">@context.Email</MudTd>
+                <MudTd DataLabel="Subscribed On">@context.SubscribedOn.ToString("dd MMM yyyy")</MudTd>
+                <MudTd>
+                    <MudButton Color="Color.Error" Variant="Variant.Outlined" Size="Size.Small"
+                               OnClick="@(() => RemoveSubscriberAsync(context.Id))">
+                        <MudIcon Icon="@Icons.Material.Filled.Delete" /> Remove
+                    </MudButton>
+                    <MudButton Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small" Class="ml-2"
+                               OnClick="@(() => SendNewsletterAsync(context.Email))">
+                        <MudIcon Icon="@Icons.Material.Filled.Email" /> Send Email
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudPaper>
+
+@code {
+    private List<NewsletterSubscriber> Subscribers = new();
+    private bool IsLoading = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSubscribersAsync();
+    }
+
+    private async Task LoadSubscribersAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            Subscribers = await NewsletterService.GetAllSubscribersAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading subscribers: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task RemoveSubscriberAsync(Guid id)
+    {
+        try
+        {
+            var success = await NewsletterService.RemoveSubscriberAsync(id);
+            if (success)
+            {
+                Snackbar.Add("Subscriber removed successfully.", Severity.Success);
+                await LoadSubscribersAsync();
+            }
+            else
+            {
+                Snackbar.Add("Failed to remove subscriber.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task SendNewsletterAsync(string email)
+    {
+        try
+        {
+            await EmailService.SendEmailAsync(email, "📰 IdeaNest Newsletter", "Hello from IdeaNest! Stay tuned for exciting blog updates.");
+            Snackbar.Add($"Newsletter sent to {email}", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error sending email: {ex.Message}", Severity.Error);
+        }
+    }
+}
+
+
+@page "/manage-subscribers"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using MudBlazor
+@inject NewsletterService NewsletterService
+@inject EmailService EmailService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject IJSRuntime JS
+
+<MudPaper Class="pa-6 mt-4" Elevation="2">
+    <MudStack Direction="Row" AlignItems="AlignItems.Center" JustifyContent="SpaceBetween" Class="mb-4">
+        <MudText Typo="Typo.h5">Newsletter Subscribers</MudText>
+
+        <MudStack Direction="Row" Spacing="2">
+            <MudTextField @bind-Value="SearchTerm"
+                          Placeholder="Search by email..."
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true"
+                          Class="w-64" />
+
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadSubscribersAsync">
+                <MudIcon Icon="@Icons.Material.Filled.Refresh" /> Refresh
+            </MudButton>
+
+            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ExportToCsv">
+                <MudIcon Icon="@Icons.Material.Filled.Download" /> Export CSV
+            </MudButton>
+        </MudStack>
+    </MudStack>
+
+    <MudDivider Class="mb-4" />
+
+    @if (IsLoading)
+    {
+        <MudStack AlignItems="AlignItems.Center" JustifyContent="Center" Class="mt-6">
+            <MudProgressCircular Indeterminate Color="Color.Primary" />
+        </MudStack>
+    }
+    else if (FilteredSubscribers == null || !FilteredSubscribers.Any())
+    {
+        <MudText>No subscribers found.</MudText>
+    }
+    else
+    {
+        <MudTable Items="FilteredSubscribers" Hover="true" Bordered="true" Striped="true" Dense="true" Elevation="1">
+            <HeaderContent>
+                <MudTh>Email</MudTh>
+                <MudTh>Subscribed On</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd DataLabel="Email">@context.Email</MudTd>
+                <MudTd DataLabel="Subscribed On">@context.SubscribedOn.ToString("dd MMM yyyy")</MudTd>
+                <MudTd>
+                    <MudButton Color="Color.Error" Variant="Variant.Outlined" Size="Size.Small"
+                               OnClick="@(() => ConfirmAndRemoveAsync(context.Id))">
+                        <MudIcon Icon="@Icons.Material.Filled.Delete" /> Remove
+                    </MudButton>
+                    <MudButton Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small" Class="ml-2"
+                               OnClick="@(() => SendNewsletterAsync(context.Email))">
+                        <MudIcon Icon="@Icons.Material.Filled.Email" /> Send Email
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudPaper>
+
+@code {
+    private List<NewsletterSubscriber> Subscribers = new();
+    private bool IsLoading = false;
+    private string SearchTerm = string.Empty;
+
+    private IEnumerable<NewsletterSubscriber> FilteredSubscribers =>
+        string.IsNullOrWhiteSpace(SearchTerm)
+            ? Subscribers
+            : Subscribers.Where(s => s.Email.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSubscribersAsync();
+    }
+
+    private async Task LoadSubscribersAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            Subscribers = await NewsletterService.GetAllSubscribersAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading subscribers: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task ConfirmAndRemoveAsync(Guid id)
+    {
+        bool? confirm = await DialogService.ShowMessageBox(
+            "Confirm Deletion",
+            "Are you sure you want to remove this subscriber?",
+            yesText: "Yes", cancelText: "No"
+        );
+
+        if (confirm == true)
+            await RemoveSubscriberAsync(id);
+    }
+
+    private async Task RemoveSubscriberAsync(Guid id)
+    {
+        try
+        {
+            var success = await NewsletterService.RemoveSubscriberAsync(id);
+            if (success)
+            {
+                Snackbar.Add("Subscriber removed successfully.", Severity.Success);
+                await LoadSubscribersAsync();
+            }
+            else
+            {
+                Snackbar.Add("Failed to remove subscriber.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task SendNewsletterAsync(string email)
+    {
+        try
+        {
+            await EmailService.SendNewsletterEmailAsync(
+                email,
+                "📰 IdeaNest Newsletter",
+                "Hello from IdeaNest! Stay tuned for exciting blog updates."
+            );
+
+            Snackbar.Add($"Newsletter sent to {email}", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error sending email: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void ExportToCsv()
+    {
+        try
+        {
+            var csv = "Email,Subscribed On\n" +
+                      string.Join("\n", Subscribers.Select(s => $"{s.Email},{s.SubscribedOn:dd-MM-yyyy}"));
+
+            var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
+            var base64 = Convert.ToBase64String(bytes);
+            var url = $"data:text/csv;base64,{base64}";
+            JS.InvokeVoidAsync("downloadFile", url, "subscribers.csv");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Export failed: {ex.Message}", Severity.Error);
+        }
+    }
+} *@

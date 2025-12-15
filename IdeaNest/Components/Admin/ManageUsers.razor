@@ -1,0 +1,47 @@
+﻿@page "/manage-users"
+@using MudBlazor
+@using IdeaNest.Components.Services
+@inject NavigationManager Navigation
+@inject RoleService RoleService
+@inject Supabase.Client SupabaseClient
+
+<MudContainer Class="pa-4">
+        @if (IsAuthorized)
+        {
+                <MudText Typo="Typo.h5">Manage Users</MudText>
+                <MudDivider Class="mb-3" />
+                <MudText Typo="Typo.body1">This is the admin users management page.</MudText>
+        }
+        else
+        {
+                <MudText Typo="Typo.h6" Color="Color.Error">Unauthorized - Redirecting...</MudText>
+        }
+</MudContainer>
+
+
+@code {
+    private bool IsAuthorized = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var session = SupabaseClient.Auth.CurrentSession;
+        if (session?.User != null)
+        {
+            var role = await RoleService.GetUserRoleAsync(Guid.Parse(session.User.Id));
+            if (role == "admin")
+            {
+                IsAuthorized = true;
+            }
+            else
+            {
+                Navigation.NavigateTo("/", true); // kick unauthorized users to home
+            }
+        }
+        else
+        {
+            Navigation.NavigateTo("/login", true); // if not logged in, send to login
+        }
+    }
+
+
+}

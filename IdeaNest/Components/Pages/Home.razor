@@ -1,0 +1,524 @@
+﻿@page "/"
+@namespace IdeaNest.Components.Shared
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using MudBlazor
+@rendermode InteractiveServer
+@inject UserState UserState
+@inject PostService PostService
+@inject EmailService EmailService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject CategoryService CategoryService
+@inject IJSRuntime JS
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-12">
+
+     <!-- HERO SECTION -->
+    <MudPaper class="hero-wrapper fade-slide" data-aos="fade-up">
+        <div class="hero-bg-shapes"></div>
+
+        <div class="hero-content">
+        <MudText class="hero-title" data-aos="zoom-in" data-aos-delay="200">
+            Welcome to IdeaNest
+        </MudText>
+
+        <MudText class="hero-subtitle" data-aos="fade-left" data-aos-delay="350">
+            Explore fresh ideas, insightful stories, and creative perspectives every day.
+        </MudText>
+
+        <!-- SEARCH BAR -->
+        <MudPaper Class="search-box-gradient stagger-section" Elevation="1" data-aos="fade-right" data-aos-delay="500">
+            <MudTextField @bind-Value="_searchText"
+                          Placeholder="Search blogs..."
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          OnAdornmentClick="PerformSearch"
+                          Immediate="true"
+                          OnInput="OnSearchInput"
+                          OnKeyDown="@((e) => { if (e.Key == "Enter") PerformSearch(); })"
+                          InputType="InputType.Text"
+                          T="string"
+                          Class="search-box-input" />
+        </MudPaper>
+        </div>
+     </MudPaper> 
+
+
+    <!-- FEATURED CATEGORIES -->
+    <MudText Typo="Typo.h4" Class="section-heading" data-aos="fade-up">
+        Categories
+    </MudText>
+
+    <MudPaper class="category-strip" data-aos="fade-right">
+        <div  class="stagger-section">
+            @foreach (var cat in Categories.Take(5))
+            {
+                <MudChip T="string" Class="category-chip stagger-item"
+                         Icon="@GetCategoryIcon(cat.Name)"
+                         data-aos="fade-left"
+                         data-aos-delay="150"
+                         onClick="@(() => NavigateToCategory(cat.Id))">
+                    @cat.Name
+                </MudChip>
+            }
+        </div>
+    </MudPaper>
+
+
+    <!-- FEATURED POST -->
+    <div class="featured-gradient">
+    <MudText Typo="Typo.h4" Class="section-heading" data-aos="fade-up" Style="margin-top: 60px;">
+        Featured Posts
+    </MudText>
+
+    @foreach (var post in posts.Take(1))
+    {
+        <MudGrid Class="featured-grid" AlignItems="AlignItems.Center">
+
+            <!-- LEFT CONTENT -->
+            <MudItem xs="12" md="6" data-aos="fade-left">
+                <MudStack Spacing="2">
+
+                    <MudText Typo="Typo.h4" Class="featured-title">
+                        @post.Title
+                    </MudText>
+
+                    <MudText Typo="Typo.body1" Class="featured-snippet snippet-3-lines">
+                        @post.Snippet
+                    </MudText>
+
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Href="@($"/blogs/{post.Id}")"
+                               Class="featured-btn">
+                        Read More
+                    </MudButton>
+
+                </MudStack>
+            </MudItem>
+
+            <!-- RIGHT IMAGE -->
+            <MudItem xs="12" md="6"
+                     Class="d-flex justify-end"
+                     data-aos="fade-right"
+                     data-aos-delay="200">
+                <MudImage Src="@post.CoverImageUrl"
+                          Class="featured-img parallax-img zoom-on-scroll" />
+            </MudItem>
+
+        </MudGrid>
+    }
+    </div>
+
+    <!-- EDITOR’S PICK (MASONRY) -->
+    <MudText Typo="Typo.h4" Class="section-heading" data-aos="fade-up" Style="text-align: center;">
+        Trending Blog
+    </MudText>
+
+    <div class="editors-masonry stagger-grid" data-aos="fade-right">
+        @{
+            int index = 0;
+            @foreach (var blog in posts.Take(4))
+            {
+                <div class="editors-row @(index % 2 == 0 ? "image-left" : "image-right")"
+                     data-aos="zoom-in-up"
+                     data-aos-delay="150">
+
+                    @if (index % 2 == 0)
+                    {
+                        <!-- Even rows: Image card on left, Content card on right -->
+                        <div class="editors-img-card"
+                             @onclick="@(() => Navigation.NavigateTo($"/blogs/{blog.Id}"))">
+                            <div class="editors-img-wrapper">
+                                <img src="@(string.IsNullOrEmpty(blog.CoverImageUrl)
+                                                                                          ? "/images/blog-placeholder.jpg"
+                                                                                          : $"{blog.CoverImageUrl}?width=600&height=350&resize=cover")"
+                         class="editors-img parallax-img zoom-on-scroll" />
+                </div>
+            </div>
+
+                        <div class="editors-content-card"
+                             @onclick="@(() => Navigation.NavigateTo($"/blogs/{blog.Id}"))">
+                            <div class="p-3">
+                                <MudText Typo="Typo.h6" Class="mb-1">
+                                    @blog.Title
+                                </MudText>
+
+                                <MudText Typo="Typo.body2" Class="editors-snippet">
+                                    @blog.Snippet
+                                </MudText>
+
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Primary"
+                                           Href="@($"/blogs/{blog.Id}")"
+                                           Class="editors-readmore mt-3">
+                                    Read More
+                                </MudButton>
+                            </div>
+                        </div>
+                        }
+                    else
+                    {
+                        <!-- Odd rows: Content card on left, Image card on right -->
+                        <div class="editors-content-card"
+                             @onclick="@(() => Navigation.NavigateTo($"/blogs/{blog.Id}"))">
+                            <div class="p-3">
+                                <MudText Typo="Typo.h6" Class="mb-1">
+                                    @blog.Title
+                                </MudText>
+
+                                <MudText Typo="Typo.body2" Class="editors-snippet">
+                                    @blog.Snippet
+                                </MudText>
+
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Primary"
+                                           Href="@($"/blogs/{blog.Id}")"
+                                           Class="editors-readmore mt-3">
+                                    Read More
+                                </MudButton>
+                            </div>
+                        </div>
+
+                        <div class="editors-img-card"
+                             @onclick="@(() => Navigation.NavigateTo($"/blogs/{blog.Id}"))">
+                            <div class="editors-img-wrapper">
+                                <img src="@(string.IsNullOrEmpty(blog.CoverImageUrl)
+                                                                                          ? "/images/blog-placeholder.jpg"
+                                                                                          : $"{blog.CoverImageUrl}?width=600&height=350&resize=cover")"
+                         class="editors-img parallax-img zoom-on-scroll" />
+                </div>
+            </div>
+                        }
+                </div>
+                index++;
+            }
+        }
+    </div>
+
+    <!-- VIEW ALL BUTTON -->
+    <div class="center-btn" data-aos="fade-left">
+        <MudButton Variant="Variant.Outlined"
+                   @onclick="@(() => Navigation.NavigateTo($"/blogslist"))"
+                   EndIcon="@Icons.Material.Filled.KeyboardArrowRight"
+                   Class="primary-nav-btn">
+            View All Blogs
+        </MudButton>
+    </div>
+
+    <!-- CREATE BLOG -->
+    <div class="center-btn mt-4" data-aos="fade-right" data-aos-delay="150">
+        @if (!IsLoading)
+        {
+            <MudButton Variant="Variant.Text"
+                       OnClick="@(() => Navigation.NavigateTo("/createblog"))"
+                       Class="primary-text-btn">
+                Create Blog
+            </MudButton>
+        }
+    </div>
+
+
+    <!-- RECENT POSTS -->
+    <MudText Typo="Typo.h4" Class="section-heading" data-aos="fade-left" Style="margin-top: 60px;">
+        Recent Posts
+    </MudText>
+
+    <MudPaper Class="recent-masonry-wrapper" style="padding: 20px;" data-aos="fade-left">
+
+        @if (IsLoading)
+        {
+            <MudStack AlignItems="AlignItems.Center" JustifyContent="Justify.Center"
+                      Class="py-10" data-aos="fade-up">
+
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+                <MudText Typo="Typo.body2" Class="mt-3 text-gray-500">
+                    Loading fresh content...
+                </MudText>
+            </MudStack>
+        }
+        else if (posts == null || posts.Count == 0)
+        {
+            <MudText Typo="Typo.body1" Color="Color.Secondary"
+                     Class="text-center mt-6" data-aos="fade-up">
+                No blogs available right now. Check back soon!
+            </MudText>
+        }
+        else
+        {
+            <div class="masonry-grid">
+
+                @foreach (var post in posts.Take(6))   @* Medium size layout fits best with 6 *@
+                {
+                    <div class="masonry-item" data-aos="fade-right" data-aos-delay="100">
+
+                        <div class="masonry-card" @onclick="@(() => NavigateToPost(post.Id))">
+
+                            <img src="@post.CoverImageUrl"
+                                 class="masonry-img zoom-on-scroll" />
+
+                            <div class="masonry-content">
+                                <h3 class="masonry-title">@post.Title</h3>
+                                <p class="masonry-snippet">@post.Snippet</p>
+
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Primary"
+                                           Href="@($"/blogs/{post.Id}")">
+                                    Read More
+                                </MudButton>
+                            </div>
+
+                        </div>
+
+                    </div>
+                }
+
+            </div>
+        }
+
+    </MudPaper>
+
+
+
+    <!-- 🔹 Footer Wrapper -->
+    <div Class="footer-blurred footer-fixed" Elevation="10" Square="false" style="margin-top: 200px;">
+     
+        <MudContainer  Class="py-6">
+
+            <MudGrid Justify="Justify.SpaceBetween">
+
+
+
+                <!-- 🟦 Column 1: Copyright -->
+                <MudItem xs="12" md="3" Class="text-center text-md-left mb-4 mb-md-0" Style="margin-left: -50px;">
+                    <MudText Class="mr-6 font-bold" Style=" font-size: 25px;">IdeaNest</MudText>
+                    <p class="footer-text">
+                        A place to write, share and explore creative ideas.
+                    </p>
+                    <MudText Typo="Typo.caption">
+                        © @(DateTime.Now.Year) IdeaNest • All rights reserved
+                    </MudText>
+                </MudItem>
+
+                <!-- 🟩 Column 2: Center Newsletter Card -->
+                <MudItem xs="12" md="6" Class="d-flex  flex-column align-center justify-center">
+
+                    <MudText Class="mb-1 text-gray-600" Style="font-size: 18px; margin-right: 150px;">
+                        Subscribe to our newsletter
+                    </MudText>
+
+                    <MudGrid Style="max-width: 350px; width:100%;">
+
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="Email"
+                                          Placeholder="Email..."
+                                          Variant="Variant.Outlined"
+                                          Adornment="Adornment.Start"
+                                          AdornmentIcon="@Icons.Material.Filled.Email"
+                                          style="width: 200px;"/>
+                        </MudItem>
+
+                        <MudItem xs="12">
+                            <MudButton OnClick="SubscribeAsync"
+                                       Variant="Variant.Filled"
+                                       Color="Color.Dark"
+                                       Class="w-50 rounded-xl font-semibold">
+                                Subscribe
+                            </MudButton>
+                        </MudItem>
+
+                    </MudGrid>
+
+                </MudItem>
+
+                <!-- 🟨 Column 3: Links -->
+                <MudItem xs="12" md="3" Class="text-center text-md-right mt-4 mt-md-0" Style="margin-right: -50px;">
+                    <div class="d-flex flex-column flex-md-row justify-end align-center">
+                        <MudNavLink Href="/" Match="NavLinkMatch.All" Class="footer-link">
+                            Home
+                        </MudNavLink>
+
+                        <MudNavLink Href="/blogslist" Class=" footer-link">
+                            Blogs
+                        </MudNavLink>
+
+                        <MudNavLink Href="/profile" Class=" footer-link">
+                            Profile
+                        </MudNavLink>
+
+                        <br />
+
+                        <MudNavLink Href="/privacy" Class="footer-link">
+                            Privacy
+                        </MudNavLink>
+
+                        <MudNavLink Href="/terms" Class="footer-link">
+                            Terms
+                        </MudNavLink>
+
+                        <MudNavLink Href="/about" Class="footer-link">
+                            About
+                        </MudNavLink>
+                    </div>
+
+                </MudItem>
+
+            </MudGrid>
+
+        </MudContainer>
+
+    </div>
+
+
+</MudContainer>
+
+
+@code {
+    [Parameter] public Guid CategoryId { get; set; }
+    private List<BlogPost> FilteredBlogs = new();
+    private Category? SelectedCategory;
+    private List<BlogPost> posts = new();
+    private List<Category> CategoryList = new();
+    private List<Category> Categories = new();
+    private bool IsLoading = true;
+    private bool IsCategoriesLoading = true;
+    private string _searchText = string.Empty;
+
+    private System.Timers.Timer? _debounceTimer;
+    private string Email { get; set; } = string.Empty;
+
+
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadPosts();
+            await LoadCategories();
+            await JS.InvokeVoidAsync("refreshAOS");
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadPosts()
+    {
+        IsLoading = true;
+        posts = await PostService.GetLatestPostsAsync(20) ?? new List<BlogPost>();
+        IsLoading = false;
+    }
+
+    private void PerformSearch()
+    {
+        if (!string.IsNullOrWhiteSpace(_searchText))
+            Navigation.NavigateTo($"/search/{_searchText}");
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        _searchText = e.Value?.ToString() ?? string.Empty;
+
+        _debounceTimer?.Stop();
+        _debounceTimer?.Dispose();
+
+        _debounceTimer = new System.Timers.Timer(600);
+        _debounceTimer.Elapsed += async (_, __) =>
+        {
+            _debounceTimer.Stop();
+            await InvokeAsync(SearchPostsAsync);
+        };
+
+        _debounceTimer.Start();
+    }
+
+    private async Task SearchPostsAsync()
+    {
+        IsLoading = true;
+
+        posts = string.IsNullOrWhiteSpace(_searchText)
+            ? await PostService.GetLatestPostsAsync(20)
+            : await PostService.SearchPostsAsyncDb(_searchText);
+
+        IsLoading = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadCategories()
+    {
+        IsCategoriesLoading = true;
+        Categories = await CategoryService.GetAllCategoriesAsync() ?? new List<Category>();
+        IsCategoriesLoading = false;
+    }
+
+    private string GetCategoryIcon(string categoryName)
+    {
+        categoryName = categoryName?.ToLower() ?? "";
+
+        return categoryName switch
+        {
+            "technology" => Icons.Material.Filled.Memory,
+            "science" => Icons.Material.Filled.Science,
+            "space" => Icons.Material.Filled.Public,
+            "health" => Icons.Material.Filled.Favorite,
+            "history" => Icons.Material.Filled.MenuBook,
+            "education" => Icons.Material.Filled.School,
+            "art" => Icons.Material.Filled.ColorLens,
+            "travel" => Icons.Material.Filled.FlightTakeoff,
+            _ => Icons.Material.Filled.Label
+        };
+    }
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            if (CategoryId == Guid.Empty)
+            {
+                // Load all categories
+                CategoryList = await CategoryService.GetAllCategoriesAsync();
+            }
+            else
+            {
+                // Load selected category and blogs
+                SelectedCategory = await CategoryService.GetCategoryByIdAsync(CategoryId);
+                FilteredBlogs = await PostService.GetPostsByCategoryAsync(CategoryId);
+
+                if (FilteredBlogs.Count == 0)
+                {
+                    Snackbar.Add("No blogs found in this category.", Severity.Info);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading data: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+            StateHasChanged();
+        }
+    }
+
+
+     private async Task SubscribeAsync()
+    {
+        var sent = await EmailService.SendNewsletterEmailAsync(Email);
+
+        if (sent)
+            Snackbar.Add("Subscription successful! 🎉 Email sent.", Severity.Success);
+        else
+            Snackbar.Add("Subscription failed. Try again.", Severity.Error);
+    }
+
+    private void NavigateToCategory(Guid id) => Navigation.NavigateTo($"/categories/{id}");
+
+ 
+
+    private void NavigateToPost(Guid postId)
+    {
+        Navigation.NavigateTo($"/blogs/{postId}");
+    }
+}

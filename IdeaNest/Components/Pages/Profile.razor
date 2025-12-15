@@ -1,0 +1,377 @@
+﻿@page "/profile"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject AuthService AuthService
+@inject ProfileService ProfileService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-8 mb-16">
+
+    <!-- COVER BANNER -->
+    <div class="cover-wrapper">
+        <img src="@CoverUrl" class="cover-image" />
+        <label class="cover-upload">
+            <MudIcon Icon="@Icons.Material.Filled.CameraAlt" Size="Size.Medium" />
+            <InputFile OnChange="HandleCoverUpload" Style="display:none;" />
+        </label>
+    </div>
+
+    <!-- PROFILE AVATAR -->
+    <div class="avatar-section">
+        <MudAvatar Size="Size.Large" Class="avatar-img" Image="@AvatarPreviewUrl" />
+        <label class="avatar-upload">
+            <MudIcon Icon="@Icons.Material.Filled.Edit" />
+            <InputFile OnChange="HandleAvatarUpload" Style="display:none;" />
+        </label>
+    </div>
+
+    <!-- USERNAME + PROGRESS -->
+    <div class="text-center mt-5">
+        <MudText Typo="Typo.h5" Class="fw-600">@Name</MudText>
+        <MudProgressLinear Color="Color.Primary" Value="@ProfileCompletion" Class="mt-2" />
+        <MudText Typo="Typo.caption">@($"{ProfileCompletion:N0}% Profile Completed")</MudText>
+    </div>
+
+    <!-- 🔥 PROFILE TABS -->
+    <MudTabs Rounded="true" Elevated="true" Centered="true" Class="mt-6 profile-tabs" @bind-ActivePanelIndex="_activeTab"
+             OnActivePanelIndexChanged="OnTabChanged">
+
+        <!-- TAB 1 - BASIC PROFILE -->
+        <MudTabPanel Text="Profile">
+            <MudPaper Class="p-4 mt-3" Elevation="0">
+
+                <MudTextField @bind-Value="Name" Label="Full Name" Variant="Variant.Outlined" Class="mb-3" />
+                <MudTextField @bind-Value="Bio" Label="Bio" Variant="Variant.Outlined" Lines="4" />
+
+            </MudPaper>
+        </MudTabPanel>
+
+        <!-- TAB 2 – SOCIAL LINKS -->
+        <MudTabPanel Text="Social Links">
+            <MudPaper Class="p-4 mt-3" Elevation="0">
+
+                <MudTextField @bind-Value="Twitter" Label="Twitter Username" Variant="Variant.Outlined" Class="mb-3" />
+                <MudTextField @bind-Value="LinkedIn" Label="LinkedIn Profile URL" Variant="Variant.Outlined" />
+
+            </MudPaper>
+        </MudTabPanel>
+
+        <!-- TAB 3 – SECURITY -->
+        <MudTabPanel Text="Security">
+
+            <MudPaper Class="p-4 mt-3" Elevation="0">
+                <MudText Typo="Typo.h6" Class="mb-2">Account Security</MudText>
+
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2">
+                    Change Password
+                </MudButton>
+
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Class="mt-2 ms-2">
+                    Enable Two-Factor Authentication
+                </MudButton>
+            </MudPaper>
+
+        </MudTabPanel>
+
+        <!-- TAB 4 – ACTIVITY -->
+        <MudTabPanel Text="Activity">
+            <MudPaper Class="p-4 mt-3" Elevation="0">
+                <MudText Typo="Typo.body1">
+                    Activity feed feature coming soon…
+                </MudText>
+            </MudPaper>
+        </MudTabPanel>
+
+        <MudTabPanel Text="Overview" Class="@($"tab-slide {CurrentSlideClass}")">
+        <OverviewComponent />
+    </MudTabPanel>
+
+        <MudTabPanel Text="Posts" Class="@($"tab-slide {CurrentSlideClass}")">
+        <UserPostsComponent />
+    </MudTabPanel>
+
+        <MudTabPanel Text="Favorites" Class="@($"tab-slide {CurrentSlideClass}")">
+        <FavoritePostsComponent />
+    </MudTabPanel>
+
+    </MudTabs>
+
+  
+
+
+    <!-- ACTION BUTTONS -->
+    <div class="mt-6 d-flex justify-end gap-3">
+        <MudButton Variant="Variant.Outlined" Color="Color.Dark" OnClick="ResetForm">
+            Reset
+        </MudButton>
+
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveProfile">
+            Save Profile
+        </MudButton>
+    </div>
+
+</MudContainer>
+
+
+@code {
+    private Supabase.Gotrue.User? User;
+    private string AvatarPreviewUrl = "images/default-avatar.png";
+    private string CoverUrl = "";
+    private string Name = "";
+    private string Bio = "";
+    private string Twitter = "";
+    private string LinkedIn = "";
+    private double ProfileCompletion = 0;
+    private int _activeTab = 0;
+    private int _previousTab = 0;
+
+    // Image preview
+    private bool showImagePreview = false;
+    private string previewImageUrl = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            User = await AuthService.GetCurrentUserAsync();
+
+            if (User != null)
+            {
+                AvatarPreviewUrl = User.UserMetadata?.GetValueOrDefault("avatar_url")?.ToString() ?? AvatarPreviewUrl;
+                CoverUrl = User.UserMetadata?.GetValueOrDefault("cover_url")?.ToString() ?? CoverUrl;
+                Name = User.UserMetadata?.GetValueOrDefault("name")?.ToString() ?? "";
+                Bio = User.UserMetadata?.GetValueOrDefault("bio")?.ToString() ?? "";
+                Twitter = User.UserMetadata?.GetValueOrDefault("twitter")?.ToString() ?? "";
+                LinkedIn = User.UserMetadata?.GetValueOrDefault("linkedin")?.ToString() ?? "";
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading profile: {ex.Message}", Severity.Error);
+        }
+
+        RecalculateProgress();
+    }
+
+    private async Task HandleAvatarUpload(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+
+        if (file == null)
+            return;
+
+        try
+        {
+            // Validate file type
+            if (!file.ContentType.StartsWith("image/"))
+            {
+                Snackbar.Add("Please upload an image file", Severity.Warning);
+                return;
+            }
+
+            // Create preview
+            using var stream = file.OpenReadStream(maxAllowedSize: 10_000_000);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var imageBytes = ms.ToArray();
+
+            AvatarPreviewUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(imageBytes)}";
+
+            // Show preview
+            previewImageUrl = AvatarPreviewUrl;
+            showImagePreview = true;
+
+            // Upload to server if user is logged in
+            if (User != null)
+            {
+                stream.Position = 0; // Reset stream for upload
+                var newUrl = await AuthService.UploadAvatarAsync(Guid.Parse(User.Id), stream, file.Name);
+                if (!string.IsNullOrEmpty(newUrl))
+                {
+                    AvatarPreviewUrl = newUrl;
+                    Snackbar.Add("Profile image uploaded successfully!", Severity.Success);
+                }
+            }
+            else
+            {
+                Snackbar.Add("Profile image updated locally", Severity.Info);
+            }
+
+            RecalculateProgress();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error uploading image: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void RecalculateProgress()
+    {
+        int total = 5;
+        int filled = 0;
+
+        if (!string.IsNullOrWhiteSpace(AvatarPreviewUrl) && AvatarPreviewUrl != "images/default-avatar.png") filled++;
+        if (!string.IsNullOrWhiteSpace(Name)) filled++;
+        if (!string.IsNullOrWhiteSpace(Bio)) filled++;
+        if (!string.IsNullOrWhiteSpace(Twitter)) filled++;
+        if (!string.IsNullOrWhiteSpace(LinkedIn)) filled++;
+
+        ProfileCompletion = (double)filled / total * 100;
+        StateHasChanged();
+    }
+
+    private async Task HandleCoverUpload(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+
+        if (file == null)
+            return;
+
+        try
+        {
+            if (!file.ContentType.StartsWith("image/"))
+            {
+                Snackbar.Add("Please upload an image file", Severity.Warning);
+                return;
+            }
+
+            using var stream = file.OpenReadStream(maxAllowedSize: 10_000_000);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var imageBytes = ms.ToArray();
+
+            CoverUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(imageBytes)}";
+
+            // Show preview
+            previewImageUrl = CoverUrl;
+            showImagePreview = true;
+
+            if (User != null)
+            {
+                stream.Position = 0;
+                var newUrl = await AuthService.UploadCoverAsync(Guid.Parse(User.Id), stream, file.Name);
+                if (!string.IsNullOrEmpty(newUrl))
+                {
+                    CoverUrl = newUrl;
+                    Snackbar.Add("Cover image uploaded successfully!", Severity.Success);
+                }
+            }
+            else
+            {
+                Snackbar.Add("Cover image updated locally", Severity.Info);
+            }
+
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error uploading cover: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task SaveProfile()
+    {
+        try
+        {
+            if (User == null)
+            {
+                Snackbar.Add("Please log in to save your profile", Severity.Warning);
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            var updates = new Dictionary<string, object?>
+            {
+                { "avatar_url", AvatarPreviewUrl },
+                { "cover_url", CoverUrl },
+                { "name", Name },
+                { "bio", Bio },
+                { "twitter", Twitter },
+                { "linkedin", LinkedIn }
+            };
+
+            await AuthService.UpdateUserMetadataAsync(updates);
+
+            User = await AuthService.GetCurrentUserAsync();
+
+            
+             Snackbar.Add("Profile updated successfully!", Severity.Success);
+             RecalculateProgress();
+          
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error saving profile: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void ResetForm()
+    {
+        if (User != null)
+        {
+            // Reset to original values
+            AvatarPreviewUrl = User.UserMetadata?.GetValueOrDefault("avatar_url")?.ToString() ?? "images/default-avatar.png";
+            CoverUrl = User.UserMetadata?.GetValueOrDefault("cover_url")?.ToString() ?? "";
+            Name = User.UserMetadata?.GetValueOrDefault("name")?.ToString() ?? "";
+            Bio = User.UserMetadata?.GetValueOrDefault("bio")?.ToString() ?? "";
+            Twitter = User.UserMetadata?.GetValueOrDefault("twitter")?.ToString() ?? "";
+            LinkedIn = User.UserMetadata?.GetValueOrDefault("linkedin")?.ToString() ?? "";
+        }   
+        else
+        {
+            // Reset to empty for non-logged users
+            AvatarPreviewUrl = "images/default-avatar.png";
+            CoverUrl = "";
+            Name = "";
+            Bio = "";
+            Twitter = "";
+            LinkedIn = "";
+        }
+
+        RecalculateProgress();
+
+        StateHasChanged();
+        Snackbar.Add("Form reset", Severity.Info);
+    }
+
+
+    protected string CurrentSlideClass { get; set; } = "";
+
+    private void OnTabChanged(int newIndex)
+    {
+        if (newIndex > _previousTab)
+        {
+            // Slide left → right
+            CurrentSlideClass = "slide-from-right";
+        }
+        else
+        {
+            // Slide right → left
+            CurrentSlideClass = "slide-from-left";
+        }
+
+        _previousTab = newIndex;
+
+        // Reset back after animation
+        Task.Delay(500).ContinueWith(_ =>
+        {
+            CurrentSlideClass = "";
+            InvokeAsync(StateHasChanged);
+        });
+    }
+
+
+    // Method to view image in larger preview
+    private void ViewImage(string imageUrl)
+    {
+        if (!string.IsNullOrEmpty(imageUrl))
+        {
+            previewImageUrl = imageUrl;
+            showImagePreview = true;
+            StateHasChanged();
+        }
+    }
+}

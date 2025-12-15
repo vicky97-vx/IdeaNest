@@ -1,0 +1,421 @@
+﻿@page "/blogs/{BlogId:guid}"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using IdeaNest.Components.Shared
+@inject AuthService AuthService
+@inject CommentService CommentService
+@inject UserState UserState
+@inject PostService PostService
+@inject LikeService LikeService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-10" Style="margin-top: 50px;">
+
+    @if (IsLoading)
+    {
+        <MudStack Class="py-20" Style="margin-left: 90vh;">
+            <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+            <MudText Typo="Typo.body2" Class="mt-2">Loading blog...</MudText>
+        </MudStack>
+    }
+    else if (BlogPost == null)
+    {
+        <MudText Typo="Typo.h6" Color="Color.Error">Blog not found.</MudText>
+    }
+    else
+    {
+        <MudGrid>
+            <MudItem xs="12">
+
+                <!-- 🔥 TITLE -->
+                <MudText Typo="Typo.h3" Class="font-bold mb-2" Style="text-align:center;">
+                    @BlogPost.Title
+                </MudText>
+
+                <MudDivider Class="my-4" />
+
+                <!-- ✍ TOP CONTENT BEFORE IMAGE -->
+                <MudText Class="blog-body mb-6" Style="font-size:18px;">
+                    @((MarkupString)BlogPost.Content)   <!-- OPTIONAL: Add Field TopContent -->
+                </MudText>
+
+                <!-- 🌅 CENTER IMAGE -->
+                <div style="text-align:center;">
+                    <img src="@(string.IsNullOrEmpty(BlogPost.CoverImageUrl) ? "/images/blog-placeholder.jpg" : BlogPost.CoverImageUrl)"
+                         alt="Cover Image"
+                         style="max-width:50%; height:auto; border-radius:10px;" />
+
+                    <MudText Typo="Typo.body1" Style="margin-top: 30px;">@BlogPost.Author</MudText>
+                    <MudText Typo="Typo.body2">• @BlogPost.PublishedOn.ToString("MMMM dd, yyyy")</MudText>
+
+                    <!-- ❤️ Likes -->
+                    <MudIconButton Icon="@(_hasLiked? Icons.Material.Filled.Favorite : Icons.Material.Outlined.FavoriteBorder)"
+                                   Color="@(_hasLiked ? Color.Error : Color.Default)"
+                                   Size="Size.Small"
+                                   OnClick="ToggleLikeAsync" />
+                    <MudText Typo="Typo.body2">@_likeCount</MudText>
+                </div>
+
+                <!-- ✍ REMAINING CONTENT AFTER IMAGE -->
+                <MudText Class="blog-body mt-6 mb-10" Style="font-size:18px;">
+                    @((MarkupString)BlogPost.Content) <!-- OPTIONAL: Add Field BottomContent -->
+                </MudText>
+
+                <MudDivider Class="my-5" />
+
+                <!-- 💬 COMMENTS SECTION (No Card) -->
+                <MudText Typo="Typo.h5" Class="mb-3 font-bold">Comments</MudText>
+
+                @if (UserState.CurrentUser != null)
+                {
+                    <MudTextField @bind-Value="_commentText" Lines="3" Placeholder="Write a comment..."
+                                  Variant="Variant.Outlined" FullWidth="true" />
+
+                    <MudButton Class="mt-2" Color="Color.Primary"
+                               OnClick="SubmitCommentAsync"
+                               Disabled="@(string.IsNullOrWhiteSpace(_commentText) || isSubmittingComment)">
+                        @(isSubmittingComment ? "Posting..." : "Post Comment")
+                    </MudButton>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="italic">You must be logged in to comment.</MudText>
+                }
+
+                <MudDivider Class="my-4" />
+
+                @if (Comments.Count == 0)
+                {
+                    <MudText>No comments yet. Be the first!</MudText>
+                }
+                else
+                {
+                    <MudStack Spacing="3">
+                        @foreach (var comment in Comments)
+                        {
+                            <CommentThread Comment="comment" OnReplyAdded="HandleReplyAdded" />
+                        }
+                    </MudStack>
+                }
+
+                <MudDivider Class="my-5" />
+
+                <!-- 📎 RELATED POSTS (No Cards) -->
+                @if (RelatedPosts?.Any() == true)
+                {
+                    <MudText Typo="Typo.h5" Class="mb-4 font-bold">Related Posts</MudText>
+
+                    <MudGrid>
+                        @foreach (var post in RelatedPosts)
+                        {
+                            <MudItem xs="12" sm="6" md="4" Class="mb-4" Style="cursor:pointer;"
+                                     @onclick="@(() => NavigateToPost(post.Id))">
+
+                                <img src="@(string.IsNullOrEmpty(post.CoverImageUrl)
+                                                                         ? "/images/blog-placeholder.jpg"
+                                                                         : post.CoverImageUrl)"
+                         style="width:100%; height:140px; object-fit:cover; border-radius:8px;" />
+
+                                <MudText Typo="Typo.body2" Class="mt-2">@post.Title</MudText>
+                            </MudItem>
+                                }
+                    </MudGrid>
+                }
+
+            </MudItem>
+        </MudGrid>
+    }
+</MudContainer>
+
+
+@code {
+    [Parameter] public Guid BlogId { get; set; }
+
+    private BlogPost? BlogPost;
+    private BlogPost? Blog;
+    private List<Comment> Comments = new();
+    private List<BlogPost> RelatedPosts = new();
+    private string _commentText = string.Empty;
+    private bool IsLoading = true;
+    private bool isSubmittingComment = false;
+
+    private int _likeCount = 0;
+    private bool _hasLiked = false;
+    private Timer? _commentPoller;
+    private string TopContent = "";
+    private string BottomContent = "";
+    private string MainImageUrl = "";
+
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        IsLoading = true;
+
+        try
+        {
+            // 🧠 Load Blog
+            BlogPost = await PostService.GetBlogByIdAsync(BlogId);
+
+            if (BlogPost != null)
+            {
+                SplitBlogContent(BlogPost.Content);
+                Snackbar.Add("Blog not found.", Severity.Warning);
+                return;
+            }
+
+            BlogPost.Author ??= "Unknown Author";
+            BlogPost.Tags ??= new List<string>();
+
+            // 🧠 Load Extra Data First
+            await LoadLikeStatusAsync();
+            await LoadRelatedPosts();
+            await LoadBlogAsync();
+
+            // 🧠 Load comments normally once
+            // Comments = await CommentService.GetCommentsWithRepliesAsync(BlogId);
+
+           
+            // Load initial comments
+            await LoadCommentsAsync();
+
+            // Start polling for comments every 5 seconds
+            _commentPoller = new Timer(async _ =>
+            {
+                await InvokeAsync(async () =>
+                {
+                    await LoadCommentsAsync();
+                    StateHasChanged();
+                });
+            }, null, 90000, 90000);
+            
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading blog: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+
+        Console.WriteLine($"Loaded Blog: {BlogPost?.Title}");
+    }
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadBlogAsync();
+    }
+
+    private async Task LoadBlogAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            BlogPost = await PostService.GetBlogByIdAsync(BlogId);
+
+            if (BlogPost == null)
+            {
+                Snackbar.Add("Blog not found.", Severity.Warning);
+                return;
+            }
+
+            // BlogPost.CategoryId = Guid.Empty;
+            BlogPost.Author ??= "Unknown Author";
+            BlogPost.Tags ??= new List<string>();
+
+            await LoadLikeStatusAsync();
+            await LoadRelatedPosts();
+            await LoadCommentsAsync();
+
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading blog: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task LoadCommentsAsync()
+    {
+        try
+        {
+            var result = await CommentService.GetCommentsWithRepliesAsync(BlogId);
+            Comments = result ?? new List<Comment>();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading comments: {ex.Message}", Severity.Warning);
+            Comments = new List<Comment>(); // prevent further null refs
+        }
+    }
+
+    private async Task LoadRelatedPosts()
+    {
+        if (BlogPost != null)
+            RelatedPosts = await PostService.GetRelatedPostsAsync(BlogPost.CategoryId, BlogPost.Id);
+    }
+
+    private async Task LoadLikeStatusAsync()
+    {
+        try
+        {
+            Guid userId = Guid.TryParse(UserState.CurrentUser?.Id, out var parsedId) ? parsedId : Guid.Empty;
+
+            _likeCount = await LikeService.GetLikeCountAsync(BlogId);
+            _hasLiked = await LikeService.HasUserLikedAsync(BlogId, userId);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading like info: {ex.Message}", Severity.Warning);
+        }
+    }
+
+    private async Task ToggleLikeAsync()
+    {
+        try
+        {
+            Guid userId = Guid.Empty;
+
+            if (Guid.TryParse(UserState.CurrentUser?.Id, out var parsedId))
+            {
+                userId = parsedId;
+            }
+
+            if (_hasLiked)
+            {
+                await LikeService.UnlikePostAsync(BlogId, userId);
+                _likeCount--;
+            }
+            else
+            {
+                await LikeService.LikePostAsync(BlogId, userId);
+                _likeCount++;
+            }
+
+            _hasLiked = !_hasLiked;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error toggling like: {ex.Message}", Severity.Error);
+        }
+    }
+
+    
+
+    private async Task SubmitCommentAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_commentText)) return;
+
+        var user = await AuthService.GetCurrentUserAsync();
+        if (user == null)
+        {
+            Snackbar.Add("You must be logged in to comment.", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            isSubmittingComment = true;
+            string authorName = GetSafeDisplayName(user);
+
+            var newComment = await CommentService.AddCommentAsync(
+                BlogId,
+                user.Id,
+                authorName,
+                _commentText,
+                null,
+                autoApprove: true
+            );
+
+            Comments.Insert(0, newComment);
+            _commentText = string.Empty;
+            
+            Snackbar.Add("Comment submitted.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSubmittingComment = false;
+        }
+    }
+
+    private string GetSafeDisplayName(Supabase.Gotrue.User user)
+    {
+        if (user.UserMetadata != null && user.UserMetadata.TryGetValue("full_name", out var name))
+            return name?.ToString() ?? user.Email ?? "Anonymous";
+
+        return user.Email ?? "Anonymous";
+    }
+
+    public void Dispose()
+    {
+        _commentPoller?.Dispose();
+    }
+
+
+    private void SplitBlogContent(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            TopContent = "";
+            BottomContent = "";
+            MainImageUrl = "";
+            return;
+        }
+
+        // Find first image tag
+        var imgStart = html.IndexOf("<img", StringComparison.OrdinalIgnoreCase);
+
+        if (imgStart == -1)
+        {
+            // No image found → everything goes into top content
+            TopContent = html;
+            BottomContent = "";
+            MainImageUrl = "";
+            return;
+        }
+
+        // Find end of image tag
+        var imgEnd = html.IndexOf(">", imgStart, StringComparison.OrdinalIgnoreCase);
+        if (imgEnd == -1) imgEnd = imgStart;
+
+        string imgTag = html.Substring(imgStart, imgEnd - imgStart + 1);
+
+        // Extract image src
+        var srcIndex = imgTag.IndexOf("src=", StringComparison.OrdinalIgnoreCase);
+        if (srcIndex != -1)
+        {
+            int quoteStart = imgTag.IndexOf('"', srcIndex) + 1;
+            int quoteEnd = imgTag.IndexOf('"', quoteStart);
+            if (quoteStart > 0 && quoteEnd > quoteStart)
+                MainImageUrl = imgTag.Substring(quoteStart, quoteEnd - quoteStart);
+        }
+
+        // Split content
+        TopContent = html.Substring(0, imgStart);
+        BottomContent = html.Substring(imgEnd + 1);
+    }
+
+
+
+
+    private Task HandleReplyAdded(Comment reply) => Task.CompletedTask;
+
+    private void NavigateToPost(Guid id) => Navigation.NavigateTo($"/blogs/{id}");
+} 
+
+
+
+
+
+    

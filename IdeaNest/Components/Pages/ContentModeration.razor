@@ -1,0 +1,101 @@
+﻿@page "/admin/moderation"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject PostService PostService
+@inject ISnackbar Snackbar
+
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-8">
+    <MudPaper Class="pa-6" Elevation="6">
+        <MudText Typo="Typo.h5" Class="mb-4"> Content Moderation</MudText>
+
+        @if (IsLoading)
+        {
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (PendingPosts.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info">No posts pending approval.</MudAlert>
+        }
+        else
+        {
+            <MudTable Items="PendingPosts">
+                <HeaderContent>
+                    <MudTh>Title</MudTh>
+                    <MudTh>Author</MudTh>
+                    <MudTh>Submitted</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Title">@context.Title</MudTd>
+                    <MudTd DataLabel="Author">@context.Author</MudTd>
+                    <MudTd DataLabel="Submitted">@context.CreatedOn.ToShortDateString()</MudTd>
+                    <MudTd>
+                         <MudButtonGroup>
+                            <MudButton Color="Color.Success"
+                                       Variant="Variant.Outlined"   
+                                       Size="Size.Small"
+                                       StartIcon="@Icons.Material.Filled.Check"
+                                       OnClick="@(() => Approve(context.Id))">
+                                      Approve
+                            </MudButton>
+                            <MudButton Color="Color.Error" 
+                                       Variant="Variant.Outlined" 
+                                       Size="Size.Small" 
+                                       Class="ml-2"
+                                       StartIcon="@Icons.Material.Filled.Close"
+                                       OnClick="@(() => Reject(context.Id))">
+                                Reject
+                            </MudButton>
+                        </MudButtonGroup>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private List<BlogPost> PendingPosts = new();
+    private bool IsLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        PendingPosts = await PostService.GetPendingBlogs();
+        IsLoading = false;
+    }
+
+    private async Task Approve(Guid id)
+    {
+        try
+        {
+            await PostService.ApprovePostAsync(id);
+            PendingPosts.RemoveAll(p => p.Id == id);
+            StateHasChanged();
+            Snackbar.Add("Post approved successfully!", Severity.Success);
+
+        }
+
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error approving post: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task Reject(Guid id)
+    {
+        try
+        {
+            await PostService.RejectPostAsync(id, "Not suitable for publication");
+            PendingPosts.RemoveAll(p => p.Id == id);
+            StateHasChanged();
+            Snackbar.Add("Post rejected successfully!", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error rejecting post: {ex.Message}", Severity.Error);
+        }
+
+    }
+}

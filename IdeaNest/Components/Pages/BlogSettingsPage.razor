@@ -1,0 +1,126 @@
+﻿@page "/blogsettingspage"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject SettingsService SettingsService
+@inject NotificationService NotificationService
+@inject ISnackbar Snackbar
+@inject AuthService AuthService
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="pa-6">
+    <MudPaper Elevation="4" Class="pa-6 rounded-xl">
+        <MudText Typo="Typo.h5" Class="mb-4">Blog Settings</MudText>
+
+        <MudExpansionPanels Elevation="0">
+
+            <!-- General Info -->
+            <MudExpansionPanel Text="General Info" Expanded="true">
+                <MudStack Spacing="2">
+                    <MudTextField Label="Blog Name" @bind-Value="_settings.BlogName" 
+                                  Variant="Variant.Outlined" FullWidth="true" />
+                    <MudTextField Label="Blog Description" @bind-Value="_settings.BlogDescription" 
+                                  Variant="Variant.Outlined" Lines="3" FullWidth="true" />
+
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="SaveSettings">
+                        Save General Info
+                    </MudButton>
+                </MudStack>
+            </MudExpansionPanel>
+
+            <!-- Comments -->
+            <MudExpansionPanel Text="Comments">
+                <MudStack Spacing="2">
+                    <MudSwitch T="bool" @bind-Checked="_settings.AllowComments" Color="Color.Primary" Label="Allow Comments" />
+                    <MudSwitch T="bool" @bind-Checked="_settings.RequireApproval" Color="Color.Primary" Label="Require Approval Before Publishing" />
+
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="SaveSettings">
+                        Save Comments Settings
+                    </MudButton>
+                </MudStack>
+            </MudExpansionPanel>
+
+            <!-- Notifications -->
+            <MudExpansionPanel Text="Notifications">
+                <MudStack Spacing="2">
+                    <MudSwitch T="bool" @bind-Checked="_settings.EmailNotifications" Color="Color.Primary">Notify me when someone comments on my post</MudSwitch>
+                    <MudSwitch T="bool" @bind-Checked="_settings.PushNotifications" Color="Color.Primary">Notify me when someone replies to my comment</MudSwitch>
+
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="SaveSettings">
+                        Save Notifications
+                    </MudButton>
+                </MudStack>
+            </MudExpansionPanel>
+
+            <!-- Posts -->
+            <MudExpansionPanel Text="Posts">
+                <MudStack Spacing="2">
+                    <MudSelect T="string" Label="Default Post Visibility" @bind-Value="_settings.DefaultPostStatus" FullWidth="true">
+                        <MudSelectItem Value="@("draft")">Draft</MudSelectItem>
+                        <MudSelectItem Value="@("published")">Published</MudSelectItem>
+                    </MudSelect>
+
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="SaveSettings">
+                        Save Post Settings
+                    </MudButton>
+                </MudStack>
+            </MudExpansionPanel>
+
+        </MudExpansionPanels>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private BlogSettings _settings = new();
+    private Supabase.Gotrue.User? CurrentUser;
+    private bool _notifyComments = true;
+    private bool _notifyReplies = true;
+    private bool _newsletter = false;
+    
+    protected override async Task OnInitializedAsync()
+    {
+        var existing = await SettingsService.GetSettingsAsync();
+        _settings = existing ?? new BlogSettings();
+
+        CurrentUser = await AuthService.GetCurrentUserAsync();
+        if (CurrentUser != null)
+        {
+            var prefs = await NotificationService.GetPreferencesAsync(Guid.Parse(CurrentUser.Id));
+            if (prefs != null)
+            {
+                _notifyComments = prefs.NotifyComments;
+                _notifyReplies = prefs.NotifyReplies;
+                _newsletter = prefs.Newsletter;
+            }
+        }
+    }
+
+    private async Task SaveSettings()
+    {
+        var result = await SettingsService.SaveSettingsAsync(_settings);
+        Snackbar.Add(result ? "Blog settings saved!" : "Failed to save.",
+            result ? Severity.Success : Severity.Error);
+    }
+
+    private async Task SaveNotifications()
+    {
+        if (CurrentUser == null) return;
+        var prefs = new NotificationPreferences
+        {
+            UserId = Guid.Parse(CurrentUser.Id),
+            NotifyComments = _notifyComments,
+            NotifyReplies = _notifyReplies,
+            Newsletter = _newsletter
+        };
+        var result = await NotificationService.SavePreferencesAsync(prefs);
+        Snackbar.Add(result ? "Notifications saved!" : "Failed to save.",
+            result ? Severity.Success : Severity.Error);
+    }
+
+    private void ResetNotifications()
+    {
+        _notifyComments = true;
+        _notifyReplies = true;
+        _newsletter = false;
+        Snackbar.Add("Notifications reset to defaults.", Severity.Info);
+    }
+}

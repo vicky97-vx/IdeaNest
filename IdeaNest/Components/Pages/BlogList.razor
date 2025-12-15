@@ -1,0 +1,112 @@
+﻿@page "/blogslist"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject PostService PostService
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-8" Style="padding-top: 30px;">
+    <MudText Typo="Typo.h2" Align="Align.Center" Class="mb-8 font-bold" Style="text-align:center;" data-aos="fade-up"> Blogs</MudText>
+
+
+@if (IsLoading)
+{
+    <div class="d-flex justify-center mt-10">
+            <MudProgressCircular Color="Color.Primary" Size="Size.Large" Indeterminate="true" />
+    </div>
+}
+else if (Blogs.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Class="my-6">
+        No blogs found. Be the First to Publish!
+    </MudAlert>
+}
+else
+{
+        <div class="masonry">
+            @foreach (var blog in Blogs)
+            {
+                <div class="masonry-item">
+                    <MudPaper Class="masonry-card" Elevation="2">
+                        <img src="@blog.CoverImageUrl"
+                             class="masonry-img parallax-img zoom-on-scroll" data-aos="fade-right" />
+
+                        <div class="p-4" data-aos="fade-right" data-aos-delay="100">
+                            <MudText Typo="Typo.h6" Class="font-semibold mb-1">
+                                @blog.Title
+                            </MudText>
+
+                            <MudText Typo="Typo.body2" Class="blog-snippet mt-1">
+                                @blog.Snippet
+                            </MudText>
+
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       ButtonType="ButtonType.Button"
+                                       onClick="@(() => Navigation.NavigateTo($"/blogs/{blog.Id}"))"
+                                       Class="read-more-btn mt-3">
+                                Read More
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+                </div>
+            }
+    </div>
+
+        <div class="d-flex justify-center mt-8">
+            <MudPagination Page="@_page"
+                           PageSize="@_pageSize"
+                           Count="@_totalPages"
+                           OnPageChanged="HandlePageChanged"
+                           Color="Color.Primary"
+                           Size="Size.Medium" />
+        </div>
+}
+</MudContainer>
+
+@code {
+    private List<BlogPost> Blogs = new();
+    private bool IsLoading = true;
+
+    private int _page = 1;
+    private int _pageSize = 6;
+    private int _totalPages = 1;
+    // private int _totalItems = 0;
+    private Supabase.Gotrue.User? CurrentUser;
+
+    protected override async Task OnInitializedAsync()
+    {
+        CurrentUser = await AuthService.GetCurrentUserAsync();
+        await LoadBlogs();
+    }
+
+    private async Task LoadBlogs()
+    {
+        IsLoading = true;
+        
+        var result = await PostService.GetBlogs(_page, _pageSize);
+        Blogs = result.Items;
+        // _totalItems = result.TotalItems;
+        _totalPages = result.TotalPages;
+        IsLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task HandlePageChanged(int newPage)
+    {
+        Console.WriteLine($"🔥 User clicked page: {newPage}");
+        _page = newPage;
+        await LoadBlogs();
+    }
+
+    private string GetSnippet(string? content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return string.Empty;
+
+        return content.Length > 200
+            ? content.Substring(0, 200) + "..."
+            : content;
+    }
+}

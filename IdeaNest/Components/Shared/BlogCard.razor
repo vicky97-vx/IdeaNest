@@ -1,0 +1,34 @@
+﻿@using IdeaNest.Components.Models
+@inject NavigationManager Navigation
+
+<MudCard Class="@($"blog-card-modern hover-glass animate-card {ExtraClass}")"
+         @onclick="() => OnClick.InvokeAsync()">
+
+    <div class="blog-card-image-wrapper">
+        <MudCardMedia Image="@Post.CoverImageUrl"
+                      Alt="@Post.Title"
+                      Class="blog-card-image" />
+    </div>
+
+    <MudCardContent Class="p-4" data-aos="fade-right" data-aos-delay="100">
+        <MudText Typo="Typo.h1" Class="blog-title">@Post.Title</MudText>
+
+        <MudText Typo="Typo.body2"
+                 Class="blog-snippet">
+            @Post.Snippet
+        </MudText>
+    </MudCardContent>
+
+    <MudDivider />
+
+    <MudCardActions Class="px-4 pb-3 blog-card-footer text-gray-600 text-sm">
+    </MudCardActions>
+</MudCard>
+
+@code {
+    [Parameter] public BlogPost Post { get; set; } = default!;
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    // ⭐ NEW: allow big/small layout classes
+    [Parameter] public string ExtraClass { get; set; } = "";
+}

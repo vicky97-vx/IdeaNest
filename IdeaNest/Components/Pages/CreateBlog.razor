@@ -1,0 +1,186 @@
+﻿@page "/createblog"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using MudBlazor
+@inject CategoryService CategoryService
+@inject UserState UserState
+@inject NavigationManager Navigation
+@inject PostService PostService
+@inject StorageService StorageService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-6 page-container">
+    <MudPaper Class="p-6 rounded-xl shadow-md create-blog-card">
+        <MudText Typo="Typo.h4" Class="mb-4 font-semibold text-primary" Style="text-align: center;">
+            Create a New Blog
+        </MudText>
+
+        <MudForm @ref="form" @bind-IsValid="isValid" ValidationDelay="200">
+            <!-- Title -->
+            <MudTextField @bind-Value="NewBlog.Title"
+                          Label="Title"
+                          Variant="Variant.Outlined"
+                          FullWidth Required
+                          Class="mb-3" />
+
+            <!-- Snippet -->
+            <MudTextField @bind-Value="NewBlog.Snippet"
+                          Label="Snippet (short preview)"
+                          Variant="Variant.Outlined"
+                          FullWidth Required
+                          Class="mb-3" />
+
+            <!-- Author -->
+            <MudTextField @bind-Value="NewBlog.Author"
+                          Label="Author"
+                          Variant="Variant.Outlined"
+                          FullWidth Required
+                          Class="mb-3" />
+
+            <!-- Category -->
+            <MudSelect T="Guid" Label="Select Category" @bind-Value="SelectedCategoryId"
+                       Variant="Variant.Outlined" FullWidth Class="mb-3">
+
+                @if (Categories != null)
+                {
+                    @foreach (var c in Categories)
+                    {
+                        <MudSelectItem Value="@c.Id">@c.Name</MudSelectItem>
+                    }
+                }
+            </MudSelect>
+
+            <!-- Tags -->
+            <MudTextField @bind-Value="TagsInput"
+                          Label="Tags (comma separated)"
+                          Variant="Variant.Outlined"
+                          FullWidth
+                          Class="mb-3" />
+
+            <!-- Blog Content -->
+            <MudTextField @bind-Value="NewBlog.Content"
+                          Label="Content"
+                          Variant="Variant.Outlined"
+                          FullWidth Lines="10"
+                          Class="mb-3" />
+
+            <!-- Image Upload -->
+            <MudText Typo="Typo.subtitle2">Upload Featured Image</MudText>
+            <InputFile OnChange="HandleImageUpload" accept="image/*" class="mb-3" />
+
+            @if (!string.IsNullOrEmpty(PreviewUrl))
+            {
+                <img src="@PreviewUrl" alt="Preview" width="250" class="rounded shadow mb-3" />
+            }
+
+            <!-- Publish Switch -->
+            <MudSwitch T="bool" @bind-Checked="NewBlog.IsPublished" Color="Color.Primary" Label="Publish Now" />
+
+            <!-- Buttons -->
+            <MudStack Row="true" Spacing="2" Class="mt-4">
+                <MudButton OnClick="() => SaveBlog(false)"
+                           Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Save">
+                    Publish Blog
+                </MudButton>
+
+                <MudButton OnClick="() => SaveBlog(true)"
+                           Variant="Variant.Outlined"
+                           Color="Color.Secondary"
+                           StartIcon="@Icons.Material.Filled.Drafts">
+                    Save as Draft
+                </MudButton>
+            </MudStack>
+        </MudForm>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private MudForm? form;
+    private bool isValid;
+    private BlogPost NewBlog = new();
+    private IBrowserFile? UploadedFile;
+    private string? PreviewUrl;
+    private string TagsInput = "";
+    private List<Category> Categories { get; set; } = new();
+    public Guid SelectedCategoryId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Categories = await CategoryService.GetCategoriesAsync();
+        if (Categories.Any())
+            SelectedCategoryId = Categories.First().Id;
+    }
+
+    private async Task HandleImageUpload(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            UploadedFile = e.File; // STORE THE FILE FIRST
+
+            using var stream = UploadedFile.OpenReadStream(5_000_000); // 5MB
+            var url = await StorageService.UploadCoverImageAsync(stream, UploadedFile.Name, UploadedFile.ContentType);
+
+            PreviewUrl = url; // FOR IMAGE PREVIEW
+            NewBlog.CoverImageUrl = url; // SAVE TO BLOG MODEL
+
+            Snackbar.Add("📸 Image uploaded successfully!", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Upload failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task SaveBlog(bool saveAsDraft)
+    {
+        await form!.Validate();
+        if (!isValid)
+        {
+            Snackbar.Add("⚠️ Please fill all required fields.", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            // Tags
+            NewBlog.Tags = TagsInput
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+
+            // Category
+            NewBlog.CategoryId = SelectedCategoryId;
+
+            // Status
+            NewBlog.IsDraft = saveAsDraft;
+            NewBlog.IsPublished = !saveAsDraft;
+            NewBlog.Status = saveAsDraft ? "draft" : "published";
+
+            // User ID
+            if (Guid.TryParse(UserState.UserId, out var userId))
+                NewBlog.UserId = userId;
+            else
+            {
+                Snackbar.Add("User ID not found!", Severity.Error);
+                return;
+            }
+
+            // Author
+            NewBlog.Author = UserState.Email;
+
+            // Submit
+            var success = await PostService.CreateBlog(NewBlog, SelectedCategoryId);
+
+            Snackbar.Add(success ? "🚀 Blog created!" : "❌ Failed to create blog",
+                         success ? Severity.Success : Severity.Error);
+
+            if (success)
+                Navigation.NavigateTo("/blogs");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+}

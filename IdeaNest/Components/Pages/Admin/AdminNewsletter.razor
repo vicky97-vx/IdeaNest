@@ -1,0 +1,113 @@
+﻿@page "/admin/newsletter"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject NewsletterService NewsletterService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-8 px-4 fade-in">
+    <MudPaper Elevation="3" Class="p-6 rounded-2xl shadow-lg bg-surface">
+
+        <MudText Typo="Typo.h4" Class="font-semibold mb-4 text-primary">
+             Newsletter Subscribers
+        </MudText>
+
+        <MudDivider Class="mb-4" />
+
+        @if (IsLoading)
+        {
+            <div class="flex justify-center py-10">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+            </div>
+        }
+        else if (Subscribers == null || !Subscribers.Any())
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Class="my-6">
+                No active subscribers found.
+            </MudAlert>
+        }
+        else
+        {
+            <MudTable Items="Subscribers" Hover="true" Dense="true" Striped="true" Bordered="true">
+                <HeaderContent>
+                    <MudTh>Email</MudTh>
+                    <MudTh>Subscribed On</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+
+                <RowTemplate>
+                    <MudTd>@context.Email</MudTd>
+                    <MudTd>@context.SubscribedOn.ToLocalTime().ToString("f")</MudTd>
+
+                    <MudTd>
+                        @if  (@context.IsActive)
+                        {
+                            <MudChip T="string" Color="Color.Success" Variant="Variant.Filled" Label="true">Active</MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Color="Color.Error" Variant="Variant.Filled" Label="true">Unsubscribed</MudChip>
+                        }
+                    </MudTd>
+
+                    <MudTd>       
+                         <MudTooltip Text="Unsubscribe">
+                                <MudIconButton Icon="@Icons.Material.Filled.Cancel"
+                                               Color="Color.Error"
+                                               OnClick="@(() => Unsubscribe(@context))" />
+                         </MudTooltip>      
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private List<NewsletterSubscriber> Subscribers = new();
+    private bool IsLoading = true;
+    private string email = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSubscribersAsync();
+    }
+
+    private async Task LoadSubscribersAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            Subscribers = await NewsletterService.GetAllSubscribersAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading subscribers: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task Unsubscribe(NewsletterSubscriber subscriber)
+    {
+        try
+        {
+            var success = await NewsletterService.UnsubscribeAsync(subscriber.Email);
+            if (success)
+            {
+                subscriber.IsActive = false;
+                Snackbar.Add($"❌ {subscriber.Email} unsubscribed successfully.", Severity.Warning);
+            }
+            else
+            {
+                Snackbar.Add($"Failed to unsubscribe {subscriber.Email}.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+}

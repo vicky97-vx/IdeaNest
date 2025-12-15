@@ -1,0 +1,68 @@
+﻿@page "/contactform"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject ContactService ContactService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-10">
+    <MudPaper Class="p-6 rounded-xl shadow-lg">
+        <MudText Typo="Typo.h4" GutterBottom="true" Class="mb-4 text-center">Contact Us</MudText>
+
+        <EditForm Model="@message" OnValidSubmit="@HandleSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <MudTextField @bind-Value="message.Name" Label="Your Name" Required="true" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="message.Email" Label="Your Email" Required="true" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="message.Subject" Label="Subject" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="message.Message" Label="Your Message" Required="true" Variant="Variant.Outlined" Lines="5" />
+
+            <MudButton Type="Submit" Variant="Variant.Filled" Color="Color.Primary" Class="mt-4 w-full">
+                Send Message
+            </MudButton>
+        </EditForm>
+
+        @if (IsSending)
+        {
+            <div class="text-center mt-4">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                <MudText Typo="Typo.subtitle2">Sending...</MudText>
+            </div>
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private ContactMessage message = new();
+    private bool IsSending = false;
+
+    private async Task HandleSubmit()
+    {
+        try
+        {
+            IsSending = true;
+            message.Id = Guid.NewGuid().ToString();
+            message.CreatedOn = DateTime.UtcNow;
+
+            bool result = await ContactService.AddMessageAsync(message);
+
+            if (result)
+            {
+                Snackbar.Add("Your message has been sent successfully!", Severity.Success);
+                message = new ContactMessage(); // Reset form
+            }
+            else
+            {
+                Snackbar.Add("Failed to send your message. Please try again.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsSending = false;
+        }
+    }
+}

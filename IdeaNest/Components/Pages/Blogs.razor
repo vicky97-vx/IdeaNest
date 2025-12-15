@@ -1,0 +1,243 @@
+﻿@page "/blogs"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using MudBlazor
+@using Microsoft.AspNetCore.WebUtilities
+@inject PostService PostService
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-10" Style="padding-top: 30px;">
+
+    <MudText Typo="Typo.h3" Align="Align.Center" Class="mb-8 font-bold" data-aos="fade-up">
+        Latest Blogs
+    </MudText>
+
+    <MudGrid>
+        <!-- 📰 Blog Section -->
+        <MudItem xs="12" md="9">
+            @if (BlogList == null)
+            {
+                <!-- Skeleton Loader -->
+                <MudGrid>
+                    @for (int i = 0; i < 6; i++)
+                    {
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudPaper Class="p-4 rounded-2xl" Elevation="2">
+                                <MudSkeleton Height="180px" Animation="Animation.Wave" />
+                                <MudSkeleton Height="30px" Width="80%" Class="mt-3" Animation="Animation.Wave" />
+                                <MudSkeleton Height="20px" Width="60%" Class="mt-1" Animation="Animation.Wave" />
+                                <MudSkeleton Height="15px" Width="40%" Class="mt-2" Animation="Animation.Wave" />
+                            </MudPaper>
+                        </MudItem>
+                    }
+                </MudGrid>
+            }
+            else if (!BlogList.Any())
+            {
+                <MudPaper Style="border-radius: 30px; text-align: center; padding: 10px;">
+                    <MudText Typo="Typo.h5" Class="mb-2 font-semibold">No blogs found</MudText>
+                    <MudText Typo="Typo.body1" Color="Color.Secondary">
+                        Be the first to write something amazing!
+                    </MudText>
+                </MudPaper>
+            }
+            else
+            {
+                <!-- Pinterest V2 - Staggered Grid -->
+                <MudGrid Class="pinterest-grid" GutterSize="3">
+
+                    @foreach (var blog in BlogList)
+                    {
+                        <MudItem xs="12" sm="6" md="4" lg="3">
+                            <MudPaper Class="pin-card" Elevation="1" @onclick="@(() => NavigateToBlog(blog.Id))">
+
+                                <div class="pin-img-wrapper ">
+                                    <img src="@(string.IsNullOrEmpty(blog.CoverImageUrl)
+                                                                         ? "/images/blog-placeholder.jpg"
+                                                                         : $"{blog.CoverImageUrl}?width=600&height=350&resize=cover")"
+                                 class="pin-img" data-aos="fade-left"
+                                 data-aos-delay="200"  />
+                        </div>
+
+                                <div class="p-4" data-aos="fade-right">
+                                    <MudText Typo="Typo.h6" Class="pin-title mb-1">
+                                        @blog.Title
+                                    </MudText>
+
+                                    <MudText Typo="Typo.body2" Class="pin-snippet mt-1">
+                                        @blog.Snippet
+                                    </MudText>
+
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Primary"
+                                               Href="@($"/blogs/{blog.Id}")"
+                                               Class="pin-btn mt-3">
+                                        Read More
+                                    </MudButton>
+                                </div>
+
+                            </MudPaper>
+                        </MudItem>
+                    }
+
+                </MudGrid>
+
+                @if (TotalPages > 1 && SelectedArchiveKey == null)
+                {
+                                <div class="d-flex justify-center mt-8">
+                                    <MudPagination Page="@Page"
+                                                   PageSize="@PageSize"
+                                                   Count="@TotalPages"
+                                                   OnPageChanged="OnPageChanged" />
+                                </div>
+                }
+        }
+        </MudItem>
+
+        <!-- 📅 Sidebar (Archives) -->
+        <MudItem xs="12" md="3">
+            <MudPaper Class="p-4 archives" Elevation="2" Style="border-radius: 20px;">
+                <MudText Typo="Typo.h6" Class="mb-2 font-semibold text" > Archives</MudText>
+
+                @if (IsArchiveLoading)
+                {
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" Style="margin-left: 120px;" />
+                }
+                else if (Archives.Any())
+                {
+                    <MudList T="string" Dense="true">
+                        @foreach (var archive in Archives)
+                        {
+                            <MudListItem T="string" Class="cursor-pointer"
+                                         @Onclick="@(() => FilterByArchive(archive.Key))"
+                                         Style="@(SelectedArchiveKey == archive.Key ? "background-color:#e3f2fd;border-radius:10px;" : "")">
+                                <MudText>@archive.Key</MudText>
+                                <MudSpacer />
+                                <MudChip T="string"  Color="Color.Primary" Variant="Variant.Outlined" Style="margin-left: 40px;">@archive.Value.Count</MudChip>
+                            </MudListItem>
+                        }
+                    </MudList>
+
+                    @if (SelectedArchiveKey != null)
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Secondary"
+                                   Class="mt-3 w-full"
+                                   OnClick="ClearArchiveFilter">
+                            Clear Filter
+                        </MudButton>
+                    }
+                }
+                else
+                {
+                    <MudText>No archives yet.</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private List<BlogPost> BlogList { get; set; } = new();
+    private int Page = 1;
+    private int PageSize = 6;
+    private int TotalPages;
+
+    private Dictionary<string, List<BlogPost>> Archives = new();
+    private bool IsArchiveLoading = true;
+    private string? SelectedArchiveKey;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var queryParams = QueryHelpers.ParseQuery(uri.Query);
+
+        string? month = queryParams.ContainsKey("month") ? queryParams["month"].ToString() : null;
+        string? year = queryParams.ContainsKey("year") ? queryParams["year"].ToString() : null;
+
+        await LoadBlogs();
+        await LoadArchives();
+
+        if (!string.IsNullOrEmpty(month) && !string.IsNullOrEmpty(year))
+        {
+            var archiveKey = $"{month} {year}";
+            if (Archives.ContainsKey(archiveKey))
+            {
+                await FilterByArchive(archiveKey, false);
+            }
+        }
+    }
+
+    private async Task LoadBlogs()
+    {
+        var result = await PostService.GetBlogs(Page, PageSize);
+        BlogList = result.Items;
+        TotalPages = result.TotalPages;
+    }
+
+    private async Task LoadArchives()
+    {
+        IsArchiveLoading = true;
+        var allBlogs = await PostService.GetAllBlogs();
+        Archives = allBlogs
+            .GroupBy(b => b.PublishedOn.ToString("MMMM yyyy"))
+            .OrderByDescending(g => g.Key)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        IsArchiveLoading = false;
+    }
+
+    private async Task FilterByArchive(string archiveKey, bool updateUrl = true)
+    {
+        SelectedArchiveKey = archiveKey;
+        if (Archives.TryGetValue(archiveKey, out var posts))
+        {
+            BlogList = posts.OrderByDescending(p => p.PublishedOn).ToList();
+            TotalPages = 1;
+
+            if (updateUrl)
+            {
+                var parts = archiveKey.Split(' ');
+                if (parts.Length == 2)
+                {
+                    var month = parts[0];
+                    var year = parts[1];
+                    var newUrl = $"/blogs?month={month}&year={year}";
+                    Navigation.NavigateTo(newUrl, forceLoad: false);
+                }
+            }
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ClearArchiveFilter()
+    {
+        SelectedArchiveKey = null;
+        Navigation.NavigateTo("/blogs");
+        await LoadBlogs();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        Page = page;
+        await LoadBlogs();
+    }
+
+    private void NavigateToBlog(Guid id)
+    {
+        Console.WriteLine($"Navigating to blog id: {id}");
+        Navigation.NavigateTo($"/blogs/{id}");
+    }
+
+    private void NavigateToCategory(Guid? categoryId)
+    {
+            Navigation.NavigateTo($"/category/{categoryId}");
+    }
+
+    private void NavigateToTag(string tag)
+    {
+        if (!string.IsNullOrWhiteSpace(tag))
+            Navigation.NavigateTo($"/tag/{Uri.EscapeDataString(tag)}");
+    }
+
+}

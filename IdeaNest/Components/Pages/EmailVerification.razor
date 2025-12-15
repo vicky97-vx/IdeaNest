@@ -1,0 +1,68 @@
+﻿@page "/verify"
+@using MudBlazor
+@using Supabase.Gotrue
+@inject Supabase.Client SupabaseClient
+@inject NavigationManager Navigation
+
+
+<MudContainer Class="d-flex flex-column align-center justify-center" Style="min-height: 80vh;">
+    <MudPaper Class="p-6 text-center" Elevation="6" Style="max-width: 400px;">
+        <MudText Typo="Typo.h5">Email Verification</MudText>
+        <MudDivider Class="my-3" />
+
+        @if (isVerifying)
+        {
+            <MudProgressCircular Indeterminate="true" />
+            <MudText Typo="Typo.subtitle1" Class="mt-3">Verifying your email...</MudText>
+        }
+        else if (isVerified)
+        {
+            <MudAlert Severity="Severity.Success">
+                Your email has been verified successfully! You can now log in.
+            </MudAlert>
+            <MudButton Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo("/login"))">Go to Login</MudButton>
+        }
+        else if (hasError)
+        {
+            <MudAlert Severity="Severity.Error">@errorMessage</MudAlert>
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private bool isVerifying = true;
+    private bool isVerified = false;
+    private bool hasError = false;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var uri = new Uri(Navigation.Uri);
+            var queryParams = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+            var accessToken = queryParams.FirstOrDefault(q => q.Key == "access_token").Value;
+            var refreshToken = queryParams.FirstOrDefault(q => q.Key == "refresh_token").Value;
+
+
+            if (string.IsNullOrEmpty(accessToken) || string.IsNullOrEmpty(refreshToken))
+            {
+                hasError = true;
+                errorMessage = "Verification link is invalid or expired.";
+                return;
+            }
+
+            await SupabaseClient.Auth.SetSession(accessToken, refreshToken);
+            isVerified = true;
+        }
+        catch (Exception ex)
+        {
+            hasError = true;
+            errorMessage = $"Verification failed: {ex.Message}";
+        }
+        finally
+        {
+            isVerifying = false;
+        }
+    }
+}

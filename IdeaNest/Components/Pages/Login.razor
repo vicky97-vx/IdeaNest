@@ -1,0 +1,132 @@
+﻿@page "/login"
+@using MudBlazor
+@using IdeaNest.Components.Services
+@using System.Text.Json;
+@inject AuthService AuthService
+@inject UserState UserState
+@inject NavigationManager Navigation
+@inject ThemeService ThemeService
+@inject SessionService SessionService
+@inject ISnackbar Snackbar
+@inject Supabase.Client SupabaseClient
+@inject IJSRuntime JS
+
+
+<MudContainer MaxWidth="MaxWidth.ExtraSmall" Class="d-flex justify-center mt-12" Style="padding-top: 50px;">
+    <MudPaper Class="pt-6 p-5 rounded-xl shadow-md" Style="width: 25rem;" Elevation="8">
+        <MudText Typo="Typo.h4" Class="mb-4" Align="Align.Center">Login</MudText>
+
+        <MudForm @ref="form" OnSubmit="HandleLogin">
+            <MudTextField @bind-Value="Email"
+                          Label="Email"
+                          Placeholder="Enter your email"
+                          Required="true"
+                          Variant="Variant.Outlined"
+                          FullWidth="true" />
+
+            <MudTextField @bind-Value="Password"
+                          Label="Password"
+                          Placeholder="Enter your password"
+                          InputType="InputType.Password"
+                          Required="true"
+                          Variant="Variant.Outlined"
+                          FullWidth="true" />
+
+            <MudButton Class="mt-4"
+                       Color="Color.Primary"
+                       Variant="Variant.Filled"
+                       FullWidth="true"
+                       OnClick="HandleLogin">
+                Login
+            </MudButton>
+
+            
+
+            
+        </MudForm>
+
+        <MudButton Variant="Variant.Text"
+                   Class="mt-2"
+                   OnClick="@(() => Navigation.NavigateTo("/reset-password"))">
+            Forgot Password?
+        </MudButton>
+
+        <MudText Class="mt-2">
+            Don't have an account? <MudLink Href="/register">Register</MudLink>
+        </MudText>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private MudForm? form;
+    private string Email { get; set; } = string.Empty;
+    private string Password { get; set; } = string.Empty;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                var user = await AuthService.GetCurrentUserAsync();
+                if (user != null)
+                {
+                    await ThemeService.LoadUserPreferenceAsync(user.Id);
+                    // Navigation.NavigateTo("/");
+                }
+            }
+            catch
+            {
+                // Ignore if no session found
+            }
+        }
+    }
+
+
+
+
+
+    private async Task HandleLogin()
+    {
+        try
+        {
+            var user = await AuthService.LoginAsync(Email, Password);
+
+            if (user != null)
+            {
+                await ThemeService.LoadUserPreferenceAsync(user.Id);
+
+                await UserState.RefreshAsync();
+
+                Snackbar.Add("Login successful", Severity.Success, config =>
+                {
+                    config.RequireInteraction = false;
+                    config.HideTransitionDuration = 500;
+                    config.ShowCloseIcon = true;
+                    config.VisibleStateDuration = 5000; 
+                });
+
+                await Task.Delay(1000);
+                Navigation.NavigateTo("/", forceLoad: false);
+            }
+            else
+            {
+                Snackbar.Add("Invalid login credentials.", Severity.Error, config =>
+               {
+                   config.RequireInteraction = false;
+                   config.HideTransitionDuration = 500;
+                   config.VisibleStateDuration = 5000;
+               });
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error, config =>
+             {
+                 config.RequireInteraction = false;
+                 config.VisibleStateDuration = 5000;
+             });
+        }
+    }
+
+}

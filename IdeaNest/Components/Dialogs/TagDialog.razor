@@ -1,0 +1,53 @@
+﻿@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Dialogs
+@inject IDialogService DialogService
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_tag.Id == Guid.Empty ? "Add Tag" : "Edit Tag")</MudText>
+    </TitleContent>
+
+    <DialogContent>
+        <MudTextField @bind-Value="_tag.Name" Label="Name" Required="true" />
+        <MudTextField @bind-Value="_tag.Description" Label="Description" />
+        <MudTextField @bind-Value="_tag.Color" Label="Color (hex)" />
+    </DialogContent>
+
+    @* <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Save">Save</MudButton>
+    </DialogActions> *@
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    // public MudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter]
+    public Tag Tag { get; set; } = new();
+
+    private Tag _tag = new();
+
+    protected override void OnInitialized()
+    {
+        // Clone the tag so edits don't mutate original directly
+        _tag = new Tag
+        {
+            Id = Tag.Id,
+            Name = Tag.Name,
+            Description = Tag.Description,
+            Color = Tag.Color
+        };
+    }
+
+    // private void Cancel()
+    // {
+    //    Dialog.Cancel();
+    // }
+
+    // private void Save()
+    // {
+    //     Dialog.Close(DialogResult.Ok(_tag));
+    // }
+}

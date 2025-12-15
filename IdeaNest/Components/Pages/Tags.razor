@@ -1,0 +1,126 @@
+﻿@page "/tags"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@using IdeaNest.Components.Dialogs
+@inject TagService TagService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudPaper Class="pa-6 mt-4 mx-auto" MaxWidth="900px">
+    <MudText Typo="Typo.h5" Class="mb-3">Tag Management</MudText>
+
+    <MudStack Row Class="mb-4" Spacing="2">
+        <MudTextField @bind-Value="_searchTerm"
+                      Placeholder="Search tags..."
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Immediate="true"
+                      OnBlur="SearchTags"
+                      Class="w-full" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddTag">
+            <MudIcon Icon="@Icons.Material.Filled.Add" /> Add Tag
+        </MudButton>
+    </MudStack>
+
+    <MudTable Items="_filteredTags" Hover="true" Bordered="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Description</MudTh>
+            <MudTh>Color</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Name</MudTd>
+            <MudTd>@context.Description</MudTd>
+            <MudTd>
+                <MudChip T="string" Style="@($"background-color:{context.Color}; color:white")">
+                    @context.Color
+                </MudChip>
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Info" OnClick="@(() => EditTag(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => DeleteTag(context.Id))" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+</MudPaper>
+
+@code {
+    private List<Tag> _tags = new();
+    private List<Tag> _filteredTags = new();
+    private string _searchTerm = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTags();
+    }
+
+    private async Task LoadTags()
+    {
+        _tags = await TagService.GetAllTagsAsync();
+        _filteredTags = _tags;
+    }
+
+    private void SearchTags()
+    {
+        if (string.IsNullOrWhiteSpace(_searchTerm))
+        {
+            _filteredTags = _tags;
+        }
+        else
+        {
+            _filteredTags = _tags
+                .Where(t => t.Name.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                            t.Description.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+    }
+
+    private async Task AddTag()
+    {
+        var parameters = new DialogParameters { ["Tag"] = new Tag() };
+        var dialog = DialogService.Show<TagDialog>("Add Tag", parameters);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            Snackbar.Add("Tag added successfully!", Severity.Success);
+            await LoadTags();
+        }
+    }
+
+    private async Task EditTag(Tag tag)
+    {
+        var parameters = new DialogParameters { ["Tag"] = tag };
+        var dialog = DialogService.Show<TagDialog>("Edit Tag", parameters);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            Snackbar.Add("Tag updated successfully!", Severity.Info);
+            await LoadTags();
+        }
+    }
+
+    private async Task DeleteTag(Guid id)
+    {
+        var confirm = await DialogService.ShowMessageBox("Confirm Delete",
+            "Are you sure you want to delete this tag?",
+            yesText: "Yes", cancelText: "No");
+
+        if (confirm == true)
+        {
+            var success = await TagService.DeleteTagAsync(id);
+            if (success)
+            {
+                Snackbar.Add("Tag deleted successfully!", Severity.Error);
+                await LoadTags();
+            }
+            else
+            {
+                Snackbar.Add("Failed to delete tag.", Severity.Warning);
+            }
+        }
+    }
+}

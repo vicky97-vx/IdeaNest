@@ -1,0 +1,52 @@
+﻿@page "/archive"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject PostService PostService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-16">
+    <MudText Typo="Typo.h4" Class="mb-6 font-semibold"> Blog Archives</MudText>
+
+    @if (IsLoading)
+    {
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (GroupedPosts.Any())
+    {
+        <MudList T="string" Dense="true">
+            @foreach (var archive in GroupedPosts)
+            {
+                <MudListItem T="string" Class="cursor-pointer"
+                             @onclick="@(() => NavigateToArchive(archive.Key))">
+                    <MudText>@archive.Key</MudText>
+                    <MudSpacer />
+                    <MudChip Color="Color.Primary" Variant="Variant.Outlined">@archive.Value.Count</MudChip>
+                </MudListItem>
+            }
+        </MudList>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info">No archives found.</MudAlert>
+    }
+</MudContainer>
+
+@code {
+    private Dictionary<string, List<BlogPost>> GroupedPosts = new();
+    private bool IsLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        IsLoading = true;
+        GroupedPosts = await PostService.GetPostsGroupedByMonthAsync();
+        IsLoading = false;
+    }
+
+    private void NavigateToArchive(string monthYear)
+    {
+        var date = DateTime.ParseExact(monthYear, "MMMM yyyy", null);
+        Navigation.NavigateTo($"/archive/{date.Year}/{date.Month}");
+    }
+}

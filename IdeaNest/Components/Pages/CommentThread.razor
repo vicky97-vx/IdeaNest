@@ -1,0 +1,261 @@
+﻿@* @page "/commentthread"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject CommentService CommentService
+@inject UserState UserState
+@inject ISnackbar Snackbar
+
+<MudPaper Class="comment-card">
+    <MudText Typo="Typo.body2" Class="comment-text">@Comment.Content</MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="comment-meta">
+        Posted by <b>@Comment.Author</b> on @Comment.CreatedOn.ToLocalTime().ToString("g")
+    </MudText>
+
+    @if (UserState.CurrentUser != null)
+    {
+        <MudButton Variant="Variant.Text" Size="Size.Small" Class="reply-btn" OnClick="@ToggleReplyBox">
+            Reply
+        </MudButton>
+
+        @if (showReplyBox)
+        {
+            <div class="reply-box">
+                <MudTextField @bind-Value="replyText"
+                              Label="Write a reply..."
+                              Variant="Variant.Outlined"
+                              Lines="2"
+                              FullWidth="true" />
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@string.IsNullOrWhiteSpace(replyText)"
+                           OnClick="SubmitReplyAsync">
+                    Post Reply
+                </MudButton>
+            </div>
+        }
+    }
+
+    @if (Comment.Replies?.Any() == true)
+    {
+        <div class="replies-section">
+            <MudButton Variant="Variant.Text" Size="Size.Small"
+                       Class="toggle-replies"
+                       OnClick="ToggleReplies">
+                @(showReplies ? $"Hide replies ({Comment.Replies.Count})" : $"View replies ({Comment.Replies.Count})")
+            </MudButton>
+
+            @if (showReplies)
+            {
+                <div class="reply-thread">
+                    @foreach (var reply in Comment.Replies)
+                    {
+                        <CommentThread Comment="reply" OnReplyAdded="OnReplyAdded" />
+                    }
+                </div>
+            }
+        </div>
+    }
+</MudPaper>
+
+@code {
+    [Parameter] public Comment Comment { get; set; } = default!;
+    [Parameter] public EventCallback<Comment> OnReplyAdded { get; set; }
+
+    private bool showReplyBox = false;
+    private bool showReplies = true;
+    private string replyText = string.Empty;
+
+    private void ToggleReplyBox() => showReplyBox = !showReplyBox;
+    private void ToggleReplies() => showReplies = !showReplies;
+
+    private async Task SubmitReplyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(replyText)) return;
+
+        try
+        {
+            var user = UserState.CurrentUser;
+            if (user == null)
+            {
+                Snackbar.Add("You must be logged in to reply.", Severity.Warning);
+                return;
+            }
+
+            // SAFEST WAY TO GET NAME
+            string authorName = GetSafeDisplayName(user);
+
+            // CALL YOUR SERVICE
+            var reply = await CommentService.AddReplyAsync(
+                Comment.PostId,
+                Comment.Id,
+                user.Id,
+                authorName,
+                replyText
+            );
+
+            Comment.Replies ??= new List<Comment>(); // ensure not null
+            Comment.Replies.Insert(0, reply);
+
+            replyText = string.Empty;
+            showReplyBox = false;
+
+            await OnReplyAdded.InvokeAsync(reply);
+
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error posting reply: {ex.Message}", Severity.Error);
+        }
+    }
+
+
+    private string GetSafeDisplayName(Supabase.Gotrue.User user)
+    {
+        if (user == null) return "Anonymous";
+
+        if (user.UserMetadata is Dictionary<string, object> dict)
+        {
+            string[] possibleKeys = { "full_name", "name", "username", "preferred_username" };
+
+            foreach (var key in possibleKeys)
+                if (dict.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value?.ToString()))
+                    return value.ToString()!;
+        }
+
+        return user.Email ?? "Anonymous"; // fallback
+    }
+
+} *@
+
+
+@page "/commentthread"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject CommentService CommentService
+@inject UserState UserState
+@inject ISnackbar Snackbar
+
+<MudPaper Class="comment-card" Elevation="1" Style="padding:1rem; margin-bottom:1rem;">
+    <MudText Typo="Typo.body2" Class="comment-text">@Comment.Content</MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="comment-meta">
+        Posted by <b>@Comment.Author</b> on @Comment.CreatedOn.ToLocalTime().ToString("g")
+    </MudText>
+
+    @if (UserState.CurrentUser != null)
+    {
+        <MudButton Variant="Variant.Text" Size="Size.Small" Class="reply-btn" OnClick="@ToggleReplyBox">
+            @(showReplyBox ? "Cancel" : "Reply")
+        </MudButton>
+
+        @if (showReplyBox)
+        {
+            <div class="reply-box" style="margin-top:0.5rem;">
+                <MudTextField @bind-Value="replyText"
+                              Label="Write a reply..."
+                              Variant="Variant.Outlined"
+                              Lines="2"
+                              FullWidth="true" />
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@(string.IsNullOrWhiteSpace(replyText) || isSubmittingReply)"
+                           OnClick="SubmitReplyAsync">
+                    @(isSubmittingReply ? "Posting..." : "Post Reply")
+                </MudButton>
+            </div>
+        }
+    }
+
+    @if (Comment.Replies?.Any() == true)
+    {
+        <div class="replies-section" style="margin-top:0.5rem;">
+            <MudButton Variant="Variant.Text" Size="Size.Small"
+                       Class="toggle-replies"
+                       OnClick="ToggleReplies">
+                @(showReplies ? $"Hide replies ({Comment.Replies.Count})" : $"View replies ({Comment.Replies.Count})")
+            </MudButton>
+
+            @if (showReplies)
+            {
+                <div class="reply-thread" style="margin-left:1rem; margin-top:0.5rem;">
+                    @foreach (var reply in Comment.Replies)
+                    {
+                        <CommentThread Comment="reply" OnReplyAdded="OnReplyAdded" />
+                    }
+                </div>
+            }
+        </div>
+    }
+</MudPaper>
+
+@code {
+    [Parameter] public Comment Comment { get; set; } = default!;
+    [Parameter] public EventCallback<Comment> OnReplyAdded { get; set; }
+
+    private bool showReplyBox = false;
+    private bool showReplies = true;
+    private string replyText = string.Empty;
+    private bool isSubmittingReply = false;
+
+    private void ToggleReplyBox() => showReplyBox = !showReplyBox;
+    private void ToggleReplies() => showReplies = !showReplies;
+
+    private async Task SubmitReplyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(replyText)) return;
+
+        try
+        {
+            var user = UserState.CurrentUser;
+            if (user == null)
+            {
+                Snackbar.Add("You must be logged in to reply.", Severity.Warning);
+                return;
+            }
+
+            isSubmittingReply = true;
+
+            string authorName = GetSafeDisplayName(user);
+
+            var reply = await CommentService.AddReplyAsync(
+                Comment.PostId,
+                Comment.Id,
+                user.Id,
+                authorName,
+                replyText
+            );
+
+            Comment.Replies ??= new List<Comment>();
+            Comment.Replies.Insert(0, reply);
+
+            replyText = string.Empty;
+            showReplyBox = false;
+
+            await OnReplyAdded.InvokeAsync(reply);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error posting reply: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isSubmittingReply = false;
+        }
+    }
+
+    private string GetSafeDisplayName(Supabase.Gotrue.User user)
+    {
+        if (user == null) return "Anonymous";
+
+        if (user.UserMetadata is Dictionary<string, object> dict)
+        {
+            string[] possibleKeys = { "full_name", "name", "username", "preferred_username" };
+            foreach (var key in possibleKeys)
+                if (dict.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value?.ToString()))
+                    return value.ToString()!;
+        }
+
+        return user.Email ?? "Anonymous";
+    }
+}

@@ -1,0 +1,77 @@
+﻿@page "/admin/newsletter-broadcast"
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject NewsletterService NewsletterService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-10 px-4">
+    <MudPaper Elevation="3" Class="p-6 rounded-2xl shadow-lg bg-surface">
+
+        <MudText Typo="Typo.h4" GutterBottom="true" Class="mb-4 text-primary">
+             Newsletter Broadcast
+        </MudText>
+
+        <MudText Typo="Typo.body1" Class="mb-2">
+            Write a newsletter message and send it to all subscribers.
+        </MudText>
+
+        <MudTextField @bind-Value="messageContent"
+                      Label="Newsletter Message"
+                      Lines="5"
+                      FullWidth="true"
+                      Placeholder="Type your newsletter content here..." />
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Class="mt-4"
+                   OnClick="SendNewsletterToAll">
+            Send to All Subscribers
+        </MudButton>
+
+        <MudDivider Class="my-6" />
+
+        <MudText Typo="Typo.h5" GutterBottom="true">Current Subscribers</MudText>
+
+        <MudTable Items="subscribers" Hover="true" Dense="true" Bordered="true">
+            <HeaderContent>
+                <MudTh>Email</MudTh>
+                <MudTh>Subscribed Date</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Email</MudTd>
+                <MudTd>@context.SubscribedOn.ToLocalTime().ToString("g")</MudTd>
+            </RowTemplate>
+        </MudTable>
+
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private List<NewsletterSubscriber> subscribers = new();
+    private string messageContent = string.Empty;
+    private string email = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        subscribers = await NewsletterService.GetAllSubscribersAsync();
+    }
+
+    private async Task SendNewsletterToAll()
+    {
+        if (string.IsNullOrWhiteSpace(messageContent))
+        {
+            Snackbar.Add("Please enter a message to send.", Severity.Warning);
+            return;
+        }
+
+        bool success = await NewsletterService.SendNewsletterToAllAsync(messageContent);
+
+        Snackbar.Add(success
+            ? "✅ Newsletter sent successfully!"
+            : "❌ Failed to send newsletter.",
+            success ? Severity.Success : Severity.Error);
+
+        if (success)
+            messageContent = string.Empty;
+    }
+}

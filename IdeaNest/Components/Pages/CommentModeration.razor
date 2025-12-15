@@ -1,0 +1,242 @@
+﻿@page "/commentsmoderation"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject CommentService CommentService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-8 px-4 fade-in">
+    <MudPaper Elevation="3" Class="p-6 rounded-2xl shadow-lg bg-surface">
+
+        <MudText Typo="Typo.h4" GutterBottom="true" Class="font-semibold mb-4 text-primary">
+             Comment Moderation Dashboard
+        </MudText>
+
+        <MudDivider Class="mb-4" />
+
+        <!-- Filter Tabs -->
+        <MudTabs @bind-ActivePanelIndex="@ActiveTabIndex" Rounded="true" Color="Color.Primary" OnActivePanelIndexChanged="OnTabChanged">
+            <MudTabPanel Text="All" />
+            <MudTabPanel Text="Pending" />
+            <MudTabPanel Text="Approved" />
+            <MudTabPanel Text="Rejected" />
+            <MudTabPanel Text="Flagged" />
+        </MudTabs>
+
+        <MudSpacer Class="my-3" />
+        @if (IsLoading)
+        {
+            <div class="flex justify-center py-10">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+            </div>
+        }
+        else if (Comments == null || !Comments.Any())
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Elevation="1" Class="my-6">
+                No comments found.
+            </MudAlert>
+        }
+        else
+        {
+            <MudTable Items="FilteredComments" Hover="true" Bordered="true" Dense="true" Striped="true">
+                <HeaderContent>
+                    <MudTh>User</MudTh>
+                    <MudTh>Post ID</MudTh>
+                    <MudTh>Comment</MudTh>
+                    <MudTh>Date</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Flag</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+
+                <RowTemplate>
+                    <MudTd>@context.UserId</MudTd>
+                    <MudTd>@context.PostId</MudTd>
+                    <MudTd>@context.Content</MudTd>
+                    <MudTd>@context.CreatedOn.ToLocalTime().ToString("g")</MudTd>
+
+                    <MudTd>
+                        @switch (context.Status)
+                        {
+                            case "approved":
+                                <MudChip T="string" Color="Color.Success" Variant="Variant.Filled" Label="true">Approved</MudChip>
+                                break;
+                            case "rejected":
+                                <MudChip T="string" Color="Color.Error" Variant="Variant.Filled" Label="true">Rejected</MudChip>
+                                break;
+                            default:
+                                <MudChip T="string" Color="Color.Warning" Variant="Variant.Filled" Label="true">Pending</MudChip>
+                                break;
+                        }
+                    </MudTd>
+
+                    <MudTd>
+                        <MudIconButton Icon="@Icons.Material.Filled.Flag"
+                                       Color="@(context.IsFlagged ? Color.Error : Color.Default)"
+                                       Title="Toggle Flag"
+                                       OnClick="@(() => ToggleFlagAsync(context))" />
+                    </MudTd>
+
+                    <MudTd>
+                        <MudTooltip Text="Approve Comment">
+                            <MudIconButton Icon="@Icons.Material.Filled.CheckCircle"
+                                           Color="Color.Success"
+                                           Disabled="@(@context.Status == "approved")"
+                                           OnClick="@(() => ApproveComment(context))" />
+                        </MudTooltip>
+
+                        <MudTooltip Text="Reject Comment">
+                            <MudIconButton Icon="@Icons.Material.Filled.Cancel"
+                                           Color="Color.Error"
+                                           Disabled="@(@context.Status == "rejected")"
+                                           OnClick="@(() => RejectComment(context))" />
+                        </MudTooltip>
+
+                        <MudTooltip Text="Delete Comment">
+                            <MudIconButton Icon="@Icons.Material.Filled.DeleteForever"
+                                           Color="Color.Secondary"
+                                           OnClick="@(() => DeleteComment(context))" />
+                        </MudTooltip>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private List<Comment> Comments = new();
+    private List<Comment> FilteredComments = new();
+    private bool IsLoading = true;
+    private int ActiveTabIndex = 0;
+
+    
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCommentsAsync();
+    }
+
+    private async Task LoadCommentsAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            Comments = await CommentService.GetAllCommentsAsync();
+            FilterComments();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading comments: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void OnTabChanged(int index)
+    {
+        ActiveTabIndex = index;
+        FilterComments();
+    }
+
+    private void FilterComments()
+    {
+        if (Comments == null)
+        {
+            FilteredComments = new();
+            return;
+        }
+
+        switch (ActiveTabIndex)
+        {
+            case 1:
+                FilteredComments = Comments.Where(c => c.Status == "pending").ToList();
+                break;
+            case 2:
+                FilteredComments = Comments.Where(c => c.Status == "approved").ToList();
+                break;
+            case 3:
+                FilteredComments = Comments.Where(c => c.Status == "rejected").ToList();
+                break;
+            case 4:
+                FilteredComments = Comments.Where(c => c.IsFlagged).ToList();
+                break;
+            default:
+                FilteredComments = Comments;
+                break;
+        }
+        StateHasChanged();
+    }
+  
+
+    
+    private async Task ApproveComment(Comment comment)
+    {
+        try
+        {
+            await CommentService.ApproveCommentAsync(comment.Id);
+            comment.Status = "approved";
+            Snackbar.Add(" Comment approved", Severity.Success);
+            FilterComments();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error approving comment: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task RejectComment(Comment comment)
+    {
+        try
+        {
+            await CommentService.RejectCommentAsync(comment.Id);
+            comment.Status = "rejected";
+            Snackbar.Add("❌ Comment rejected", Severity.Warning);
+            FilterComments();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error rejecting comment: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ToggleFlagAsync(Comment comment)
+    {
+        try
+        {
+            bool newFlagState = !comment.IsFlagged;
+            bool success = await CommentService.FlagCommentAsync(comment.Id, newFlagState);
+            if (success)
+            {
+                comment.IsFlagged = newFlagState;
+                Snackbar.Add(newFlagState ? "Comment flagged" : " Comment unflagged", Severity.Info);
+                FilterComments();
+            }
+            else
+            {
+                Snackbar.Add("Failed to toggle flag!", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error toggling flag: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task DeleteComment(Comment comment)
+    {
+        try
+        {
+            await CommentService.DeleteCommentAsync(comment.Id);
+            Comments.Remove(comment);
+            Snackbar.Add(" Comment deleted", Severity.Info);
+            FilterComments();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error deleting comment: {ex.Message}", Severity.Error);
+        }
+    }
+}

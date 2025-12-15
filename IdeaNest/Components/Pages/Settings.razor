@@ -1,0 +1,29 @@
+﻿@page "/settings"
+@using MudBlazor
+@using IdeaNest.Components.Services
+@using IdeaNest.Components.Models
+@inject NavigationManager Navigation
+@inject AuthService AuthService
+@inject ThemeService ThemeService
+
+@inject ISnackbar Snackbar
+
+<MudPaper Class="pa-6 rounded-xl shadow-lg" Style="margin-top: 60px;">
+    <MudText Typo="Typo.h5" Class="mb-4">Account Settings</MudText>
+
+    <MudText Typo="Typo.subtitle1">Profile Email</MudText>
+    <MudText>@CurrentUser?.Email</MudText>
+
+
+    <MudDivider Class="my-4" />
+
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo("/change-password"))">
+        Change Password
+    </MudButton>
+</MudPaper>
+
+@code {
+    private Supabase.Gotrue.User? CurrentUser;
+   
+    
+}

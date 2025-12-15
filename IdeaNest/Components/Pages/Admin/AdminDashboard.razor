@@ -1,0 +1,297 @@
+﻿@page "/admin/dashboard"
+@using MudBlazor
+@using IdeaNest.Components.Models
+@using IdeaNest.Components.Services
+@inject PostService PostService
+@inject CommentService CommentService
+@inject UserService UserService
+@inject ISnackbar Snackbar
+
+<MudContainer Class="mt-6">
+    <MudText Typo="Typo.h4" Class="mb-4 font-semibold">Admin Dashboard</MudText>
+
+    <!-- Overview Stats -->
+    <MudGrid Spacing="3" Class="mb-6">
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Class="p-4 text-center shadow-md hover:shadow-lg transition-all duration-300">
+                <MudText Typo="Typo.h6">Blogs</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Primary">@TotalBlogs</MudText>
+            </MudCard>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Class="p-4 text-center shadow-md hover:shadow-lg transition-all duration-300">
+                <MudText Typo="Typo.h6">Comments</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Primary">@TotalComments</MudText>
+            </MudCard>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Class="p-4 text-center shadow-md hover:shadow-lg transition-all duration-300">
+                <MudText Typo="Typo.h6">Users</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Primary">@TotalUsers</MudText>
+            </MudCard>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudCard Class="p-4 text-center shadow-md hover:shadow-lg transition-all duration-300">
+                <MudText Typo="Typo.h6">Pending Blogs</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Error">@PendingBlogs</MudText>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+
+    <!-- Engagement Analytics Summary -->
+    <MudGrid Spacing="3" Class="mb-6">
+        <MudItem xs="12" sm="6" md="4">
+            <MudCard Class="p-4 text-center shadow-md hover:shadow-lg transition-all duration-300">
+                <MudText Typo="Typo.h6">Total Views</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Primary">@TotalViews</MudText>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="4">
+            <MudCard Class="p-4 text-center shadow-md hover:shadow-lg transition-all duration-300">
+                <MudText Typo="Typo.h6">Total Likes</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Primary">@TotalLikes</MudText>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="4">
+            <MudCard Class="p-4 text-center shadow-md hover:shadow-lg transition-all duration-300">
+                <MudText Typo="Typo.h6">Avg. Comments/Post</MudText>
+                <MudText Typo="Typo.h5" Color="Color.Primary">@AverageCommentsPerPost.ToString("0.0")</MudText>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+
+    <MudDivider Class="my-6" />
+
+    <!-- Blog and Comment Status -->
+    <MudGrid Class="mb-8">
+        <MudItem xs="12" md="6">
+            <MudPaper Class="p-4 rounded-lg shadow-md">
+                <MudText Typo="Typo.h6" Class="mb-2">Blog Status Overview</MudText>
+                <MudChart ChartType="ChartType.Pie"
+                          Labels="new string[] { " Approved", "Pending" , "Rejected" }"
+                          InputData="@BlogStatusData"
+                          Class="mt-2" />
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Class="p-4 rounded-lg shadow-md">
+                <MudText Typo="Typo.h6" Class="mb-2">Comment Moderation Overview</MudText>
+                <MudChart ChartType="ChartType.Pie"
+                          Labels="new string[] { " Approved", "Pending" , "Rejected" }"
+                          InputData="@CommentStatusData"
+                          Class="mt-2" />
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <!-- Engagement Trends -->
+    <MudGrid Class="mb-8">
+        <MudItem xs="12">
+            <MudPaper Class="p-4 rounded-lg shadow-md">
+                <MudText Typo="Typo.h6" Class="mb-2">Views Trends (Last 7 Days)</MudText>
+                <MudChart ChartType="ChartType.Line"
+                          Labels="@AnalyticsLabels"
+                          InputData="@ViewsData"
+                          Class="mt-2" />
+
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="p-4 rounded-lg shadow-md">
+                <MudText Typo="Typo.h6" Class="mb-2">Likes Trend</MudText>
+                <MudChart ChartType="ChartType.Line"
+                          Labels="@AnalyticsLabels"
+                          InputData="@LikesData"
+                          Class="mt-2" />
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="p-4 rounded-lg shadow-md">
+                <MudText Typo="Typo.h6" Class="mb-2">Comments Trend</MudText>
+                <MudChart ChartType="ChartType.Line"
+                          Labels="@AnalyticsLabels"
+                          InputData="@CommentsData"
+                          Class="mt-2" />
+            </MudPaper>
+        </MudItem>
+        <MudText Typo="Typo.caption" Class="mt-1 text-gray-500">Tracking views, likes, and comments growth</MudText>
+            
+    </MudGrid>
+
+    <MudDivider Class="my-6" />
+
+    <!-- Latest Posts and Comments -->
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudCard Class="pa-4">
+                <MudCardHeader>
+                    <MudText Typo="Typo.h6">Latest Posts</MudText>
+                </MudCardHeader>
+                <MudTable Items="@RecentPosts" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>Title</MudTh>
+                        <MudTh>Author</MudTh>
+                        <MudTh>Date</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Title</MudTd>
+                        <MudTd>@context.Author</MudTd>
+                        <MudTd>@context.CreatedOn.ToString("g")</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudCard Class="pa-4">
+                <MudCardHeader>
+                    <MudText Typo="Typo.h6">Latest Comments</MudText>
+                </MudCardHeader>
+                <MudTable Items="@RecentComments" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>User</MudTh>
+                        <MudTh>Comment</MudTh>
+                        <MudTh>Date</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.Author</MudTd>
+                        <MudTd>
+                            @(context.Content.Length > 40
+                                                        ? context.Content.Substring(0, 40) + "..."
+                                                        : context.Content)
+                        </MudTd>
+                        <MudTd>@context.CreatedOn.ToString("g")</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+
+    <!-- Pending Blogs Moderation -->
+    <MudPaper Class="p-4 shadow-md rounded-lg mb-6">
+        <MudText Typo="Typo.h6" Class="mb-2">Pending Blogs</MudText>
+        <MudTable Items="@PendingBlogList" Hover="true">
+            <HeaderContent>
+                <MudTh>Title</MudTh>
+                <MudTh>Author</MudTh>
+                <MudTh>Date</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Title</MudTd>
+                <MudTd>@context.Author</MudTd>
+                <MudTd>@context.PublishedOn.ToString("MMM dd, yyyy")</MudTd>
+                <MudTd>
+                    <MudButton Size="Size.Small" Color="Color.Success"
+                               OnClick="@(() => ApproveBlog(context.Id))">Approve</MudButton>
+                    <MudButton Size="Size.Small" Color="Color.Error" Class="ml-2"
+                               OnClick="@(() => RejectBlog(context.Id))">Reject</MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+
+    <!-- Quick Links -->
+    <MudPaper Class="p-4 shadow-md rounded-lg mt-6">
+        <MudStack Row="true" Spacing="2">
+            <MudNavLink Href="/commentsmoderation" Icon="@Icons.Material.Filled.Comment">Comment Moderation</MudNavLink>
+            <MudNavLink Href="/admin/moderation" Icon="@Icons.Material.Filled.Gavel">Content Moderation</MudNavLink>
+        </MudStack>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private int TotalBlogs;
+    private int TotalComments;
+    private int TotalUsers;
+    private int PendingBlogs;
+
+    private int TotalViews;
+    private int TotalLikes;
+    private double AverageCommentsPerPost;
+
+    private List<BlogPost> PendingBlogList = new();
+    private List<BlogPost> RecentPosts = new();
+    private List<Comment> RecentComments = new();
+
+    private double[] BlogStatusData = new double[3];
+    private double[] CommentStatusData = new double[3];
+
+    private string[] AnalyticsLabels = Array.Empty<string>();
+    private double[] ViewsData = Array.Empty<double>();
+    private double[] LikesData = Array.Empty<double>();
+    private double[] CommentsData = Array.Empty<double>();
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Overview Data
+            TotalBlogs = await PostService.CountPostsAsync();
+            PendingBlogList = await PostService.GetPendingBlogs();
+            PendingBlogs = PendingBlogList.Count;
+
+            TotalComments = await CommentService.CountCommentsAsync();
+            TotalUsers = await UserService.UserCountAsync();
+            RecentPosts = await PostService.GetRecentPostsAsync(5);
+            RecentComments = await CommentService.GetRecentCommentsAsync(5);
+
+            // Blog Status Data
+            var approvedBlogs = await PostService.CountPostsByStatusAsync("approved");
+            var pendingBlogs = await PostService.CountPostsByStatusAsync("pending");
+            var rejectedBlogs = await PostService.CountPostsByStatusAsync("rejected");
+            BlogStatusData = new double[] { approvedBlogs, pendingBlogs, rejectedBlogs };
+
+            // Comment Status Data
+            var approvedComments = await CommentService.CountCommentsByStatusAsync("approved");
+            var pendingComments = await CommentService.CountCommentsByStatusAsync("pending");
+            var rejectedComments = await CommentService.CountCommentsByStatusAsync("rejected");
+            CommentStatusData = new double[] { approvedComments, pendingComments, rejectedComments };
+
+            // === Analytics Summary ===
+            TotalViews = await PostService.GetTotalViewsAsync();
+            TotalLikes = await PostService.GetTotalLikesAsync();
+            AverageCommentsPerPost = TotalBlogs > 0 ? (double)TotalComments / TotalBlogs : 0;
+
+            // === Weekly Analytics ===
+            var weeklyViews = await PostService.GetWeeklyViewDataAsync();
+            var weeklyData = await PostService.GetWeeklyLikeDataAsync();
+            var weeklyComments = await CommentService.GetWeeklyCommentDataAsync();
+        
+            AnalyticsLabels = weeklyViews.Select(v => v.Date.ToString("MMM dd")).ToArray();
+            ViewsData = weeklyViews.Select(v => (double)v.Count).ToArray();
+            LikesData = weeklyData.Select(v => (double)v.Count).ToArray();
+            CommentsData = weeklyComments.Select(v => (double)v.Count).ToArray();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading dashboard: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ApproveBlog(Guid id)
+    {
+        var success = await PostService.UpdateBlogStatus(id, "approved");
+        if (success)
+        {
+            Snackbar.Add("✅ Blog approved!", Severity.Success);
+            PendingBlogList.RemoveAll(b => b.Id == id);
+            PendingBlogs--;
+        }
+    }
+
+    private async Task RejectBlog(Guid id)
+    {
+        var success = await PostService.UpdateBlogStatus(id, "rejected");
+        if (success)
+        {
+            Snackbar.Add("❌ Blog rejected!", Severity.Info);
+            PendingBlogList.RemoveAll(b => b.Id == id);
+            PendingBlogs = PendingBlogList.Count;
+        }
+    }
+}

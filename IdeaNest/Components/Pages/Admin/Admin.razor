@@ -1,0 +1,190 @@
+﻿@page "/admin"
+@using MudBlazor
+@using IdeaNest.Components.Services
+@using IdeaNest.Components.Models
+@inject CommentService CommentService
+@inject UserService UserService
+@inject PostService PostService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.False" Class="mt-6" Style="padding-top: 30px;">
+
+    <MudGrid GutterSize="3">
+        <!-- Total Posts -->
+        <MudItem xs="12" md="3">
+            <MudCard Class="dashboard-card bg-post pa-4 elevation-4">
+                <MudCardContent Class="d-flex flex-column align-center justify-center cursor-pointer"
+                                Elevation="4"
+                                Style="background:#1976d2; color:white;"
+                                Href="/admin/posts">
+                    <MudNavLink Href="/admin/newsletter" Icon="@Icons.Material.Filled.MailOutline">
+                        Newsletter Subscribers
+                    </MudNavLink>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+
+       <MudItem xs="12" md="3">
+           <MudCard Class="pa-4 elevation-4">
+                <MudCardContent Class="dashboard-card bg-post d-flex flex-column align-center justify-center cursor-pointer"
+                                Elevation="4"
+                                Style="background:red; color:white;">
+                    <MudIcon Icon="@Icons.Material.Filled.Article" Color="Color.Primary" Size="Size.Large" />
+                    <MudText Typo="Typo.h6" Class="mt-2">Total Posts</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Primary">@PostCount</MudText>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Total Comments -->
+        <MudItem xs="12" md="3">
+            <MudCard Class="pa-4 elevation-4">
+                <MudCardContent Class="dashboard-card bg-comments d-flex flex-column align-center justify-center cursor-pointer"
+                                Elevation="4"
+                                Style="background:#2e7d32; color:white;"
+                                Href="/admin/comments">
+                   
+                    <MudIcon Icon="@Icons.Material.Filled.Comment" Color="Color.Secondary" Size="Size.Large" />
+                    <MudText Typo="Typo.h6" Class="mt-2">Total Comments</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Secondary">@CommentCount</MudText>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Pending Comments -->
+        <MudItem xs="12" md="3">
+            <MudCard Class="pa-4 elevation-4">
+                <MudCardContent Class="d-flex flex-column align-center justify-center cursor-pointer dashboard-card bg-pending"
+                                Elevation="4"
+                                Style="background:#ed6c02; color:white;"
+                                Href="/admin/moderation">
+                    
+                    <MudIcon Icon="@Icons.Material.Filled.HourglassEmpty" Color="Color.Warning" Size="Size.Large" />
+                    <MudText Typo="Typo.h6" Class="mt-2">Pending Comments</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Warning">@PendingComments</MudText>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+
+        <!-- Users -->
+        <MudItem xs="12" md="3">
+            <MudCard Class="pa-4 elevation-4">
+                <MudCardContent Class="d-flex flex-column align-center justify-center cursor-pointer dashboard-card bg-users"
+                                Elevation="4"
+                                Style="background:#ed6c02; color:white;"
+                                Href="/admin/moderation">
+                    
+                    <MudIcon Icon="@Icons.Material.Filled.People" Color="Color.Info" Size="Size.Large" />
+                    <MudText Typo="Typo.h6" Class="mt-2">Users</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Info">@UserCount</MudText>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+
+    <MudDivider Class="my-4" />
+
+    <!-- Pending Comments Table (already implemented) -->
+    <MudText Typo="Typo.h6" Class="mb-2">Moderation Queue</MudText>
+    @if (ModerationComments == null)
+    {
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (!ModerationComments.Any())
+    {
+        <MudText>No comments waiting for approval</MudText>
+    }
+    else
+    {
+    <MudTable Items="@ModerationComments" Hover="true" Bordered="true" Striped="true">
+        <HeaderContent>
+            <MudTh>UserId</MudTh>
+            <MudTh>Comment</MudTh>
+            <MudTh>CreatedOn</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Author</MudTd>
+            <MudTd>@context.Content</MudTd>
+            <MudTd>@context.CreatedOn.ToString("g")</MudTd>
+            <MudTd>
+                <MudButton Color="Color.Success" Variant="Variant.Outlined" Size="Size.Small"
+                           OnClick="() => ApproveComment(context.Id)">Approve</MudButton>
+                <MudButton Color="Color.Error" Variant="Variant.Outlined" Size="Size.Small" Class="ml-2"
+                           OnClick="() => RejectComment(context.Id)">Reject</MudButton>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+    }
+</MudContainer>
+
+@code {
+    private int PostCount;
+    private int CommentCount;
+    private int PendingComments;
+    private int UserCount;
+    private AppUser? currentUser;
+
+    private List<Comment> ModerationComments = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            PostCount = await PostService.CountPostsAsync();
+            CommentCount = await CommentService.CountCommentsAsync();
+            PendingComments = await CommentService.GetPendingCommentCountAsync();
+            UserCount = await UserService.UserCountAsync();
+
+            ModerationComments = await CommentService.GetPendingCommentsAsync();
+
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading dashboard: {ex.Message}", Severity.Error, options =>
+            {
+                options.RequireInteraction = false;
+                options.VisibleStateDuration = 4000;
+            });
+            
+            var users = await UserService.GetAllCurrentUsersAsync();
+            currentUser = users.FirstOrDefault();
+            if (currentUser == null || currentUser.Role != "Admin")
+            {
+                Navigation.NavigateTo("/not-authorized");
+            }
+        }
+    }
+
+    private async Task ApproveComment(Guid commentId)
+    {
+        var update = new { status = "approved" };
+        await CommentService.ApproveCommentAsync(commentId);
+        Snackbar.Add("Comment approved ✅", Severity.Success, options =>
+        {
+            options.RequireInteraction = false;
+            options.VisibleStateDuration = 3000;
+        });
+
+        ModerationComments.RemoveAll(c => c.Id == commentId);
+        PendingComments--;
+        StateHasChanged();
+    }
+
+    private async Task RejectComment(Guid commentId)
+    {
+        var update = new { status = "rejected" };
+        await CommentService.RejectCommentAsync(commentId);
+        Snackbar.Add("Comment rejected ❌", Severity.Warning, options =>
+        {
+            options.RequireInteraction = false;
+            options.VisibleStateDuration = 3000;
+        });
+            
+        ModerationComments.RemoveAll(c => c.Id == commentId);
+        PendingComments--;
+        StateHasChanged();
+    }
+}

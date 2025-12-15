@@ -1,0 +1,269 @@
+﻿@using MudBlazor
+@using IdeaNest.Components.Services
+@using IdeaNest.Components.Models
+@namespace IdeaNest.Components.Layout
+@inherits LayoutComponentBase
+@inject AuthService AuthService
+@inject RoleService RoleService
+@inject NavigationManager Navigation
+@inject ThemeService _themeService
+@inject UserState UserState
+@inject PostService PostService
+@inject EmailService EmailService
+@inject ISnackbar Snackbar
+
+<MudThemeProvider Theme="@_themeService.CurrentTheme" IsDarkMode="@_themeService.IsDarkMode" />
+<div class="@ThemeClass">
+
+    <MudDialogProvider />
+    <MudSnackbarProvider />
+    <MudPopoverProvider />
+
+    <MudLayout>
+
+        <!-- 🔹 AppBar -->
+
+        <div class="navbar-wrapper">
+                <MudAppBar Elevation="0" Class="appbar-black ">
+           
+                    <MudText Class="mr-6 font-bold" Style=" font-size: 25px;margin-left: 20px;">IdeaNest</MudText>
+
+                <!-- 🔹 Search Box (placed directly next to the logo) -->
+               
+                     <!-- 🔹 Inline Nav Items (like your sketch) -->
+                    <MudNavMenu>
+               
+                        <div class="nav-inline">
+
+                            @if (!HideMainMenu)
+                            {
+                                <MudNavLink Href="/" Match="NavLinkMatch.All" Class="mx-3 nav-link">
+                                    Home
+                                </MudNavLink>
+
+                                <MudNavLink Href="/blogslist" Class="mx-3 nav-link">
+                                    Blogs
+                                </MudNavLink>
+
+                                <MudNavLink Href="/profile" Class="mx-3 nav-link">
+                                    Profile
+                                </MudNavLink>
+
+                                <MudNavLink Href="/createblog" Class="mx-3 nav-link">
+                                    CreateBlog
+                                </MudNavLink>
+
+
+                            }
+                        </div>
+
+
+                        <!-- 🔹 Role Actions (AFTER Profile as you requested) -->
+                        @if (!_loadingUser)
+                        {
+                            @switch (Role?.ToLower())
+                            {
+                                case "admin":
+                                    <MudNavLink Href="/manage-users" Class="mx-3">Manage Users</MudNavLink>
+                                    break;
+
+                                case "editor":
+                                    <MudNavLink Href="/edit-posts" Class="mx-3">Edit Posts</MudNavLink>
+                                    break;
+
+                                case "author":
+                                    <MudNavLink Href="/my-posts" Class="mx-3">My Posts</MudNavLink>
+                                    break;
+                            }
+                        }
+                    </MudNavMenu>
+
+                    <MudSpacer />
+
+                    @if (UserState.IsLoggedIn)
+                    {
+                    <MudMenu Label="@GetDisplayName()" Style="margin-right: 30px;" Color="Color.Inherit">
+
+                        <MudMenuItem >@GetUserFullName()</MudMenuItem>
+                                <MudMenuItem OnClick="Logout">Logout</MudMenuItem>
+                        </MudMenu>
+                    }
+                    else
+                    {
+                        <MudButton OnClick="@(() => Navigation.NavigateTo("/login"))" Color="Color.Inherit" Class="mx-1 nav-link">Login</MudButton>
+                        <MudButton OnClick="@(() => Navigation.NavigateTo("/register"))" Color="Color.Inherit" Class="mx-1 nav-link">Register</MudButton>
+                    }
+
+
+                    <!-- 🔹 Theme Toggle -->
+                    <MudIconButton Icon="@(_themeService.IsDarkMode? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                                   OnClick="@(() => _themeService.ApplyThemeAsync(!_themeService.IsDarkMode))"
+                                   Color="Color.Inherit"
+                                   Class="theme-icon ml-4" 
+                                   Style="margin-right: 20px;"/>
+
+         
+                    <!-- 🔹 Role-based Actions -->
+                    @if (!_loadingUser)
+                    {
+                        @switch (Role?.ToLower())
+                        {
+                            case "admin":
+                                <MudButton Color="Color.Primary" Class="ml-2" Href="/manage-users">Manage Users</MudButton>
+                                break;
+                            case "editor":
+                                <MudButton Color="Color.Secondary" Class="ml-2" Href="/edit-posts">Edit Posts</MudButton>
+                                break;
+                            case "author":
+                                <MudButton Color="Color.Info" Class="ml-2" Href="/my-posts">My Posts</MudButton>
+                                break;
+                            @* default:
+                                if (CurrentUser != null)
+                                {
+                                    <MudText Typo="Typo.body2" Class="ml-2" >Welcome</MudText>
+                                }
+                                break; *@
+                        }
+                    }
+                </MudAppBar>
+        </div>
+
+        <!-- 🔹 Main Body -->
+        <MudMainContent Class="p-4 page-content">
+            @Body
+        </MudMainContent>
+
+       
+    </MudLayout>
+</div>
+
+@code {
+    private string? Role;
+    private Supabase.Gotrue.User? CurrentUser;
+    private bool _loadingUser = true;
+    private string ThemeClass => _themeService.IsDarkMode ? "mud-theme-dark" : "mud-theme-light";
+    private bool HideMainMenu;
+    
+
+
+
+
+    protected override void OnInitialized()
+    {
+        _themeService.OnThemeChanged += HandleThemeChanged;
+    }
+
+    private async void HandleThemeChanged()
+    {
+        await InvokeAsync(StateHasChanged);
+    }
+
+    
+   
+
+    
+    private async Task ToggleTheme() =>
+        await _themeService.ApplyThemeAsync(!_themeService.IsDarkMode);
+
+    public void Dispose()
+    {
+        _themeService.OnThemeChanged -= HandleThemeChanged;
+    }
+
+
+    private string GetDisplayName()
+    {
+        var user = UserState.CurrentUser;
+        if (user == null)
+            return "User";
+
+        var metadata = user.UserMetadata;
+
+        if (metadata is Dictionary<string, object> dict)
+        {
+            string[] keys = { "username", "user_name", "preferred_username" };
+
+            foreach (var key in keys)
+            {
+                if (dict.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value?.ToString()))
+                    return value.ToString()!;
+            }
+        }
+
+        return GetUserFullName();
+       
+    }
+
+    private string GetUserFullName()
+    {
+
+        var user = UserState.CurrentUser;
+        if (user == null)
+            return "User";
+
+        var metadata = user.UserMetadata;
+
+        if (metadata is Dictionary<string, object> dict)
+        {
+            string[] possibleKeys = { "full_name", "full name", "name" };
+
+            foreach (var key in possibleKeys)
+            {
+                if (dict.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value?.ToString()))
+                    return value.ToString()!;
+            }
+        }
+
+        // Fallback to full name or email
+        return user.Email ?? "User";
+        
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await AuthService.RestoreSupabaseSessionAsync();
+
+                CurrentUser = await AuthService.GetCurrentUserAsync();
+                
+                if (CurrentUser != null)
+                    Role = await RoleService.GetUserRoleAsync(Guid.Parse(CurrentUser.Id));
+            }
+            catch
+            {
+                // Silent fail if user not logged in
+            }
+            finally
+            {
+                _loadingUser = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private async Task Logout()
+    {
+        await AuthService.LogoutAsync();
+        await UserState.RefreshAsync();
+        CurrentUser = null;
+        Role = null;
+        Navigation.NavigateTo("/login", true);
+    }
+
+    
+
+    protected override void OnParametersSet()
+    {
+        var url = Navigation.Uri.ToLower();
+
+        HideMainMenu =
+            url.Contains("/login") ||
+            url.Contains("/register");
+    }
+
+
+   
+}

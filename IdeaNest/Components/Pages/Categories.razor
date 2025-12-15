@@ -1,0 +1,154 @@
+﻿@page "/categories"
+@page "/categories/{CategoryId:guid}"
+@using IdeaNest.Components.Services
+@using IdeaNest.Components.Models
+@inject PostService PostService
+@inject CategoryService CategoryService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-8" Style="margin-top: 50px;">
+
+    @if (CategoryId == Guid.Empty)
+    {
+        <div class="glass-category-wrapper-dark">
+            <MudText Typo="Typo.h2" Class="mb-8 font-bold" Style="text-align: center;font-family: 'Times New Roman', Times, serif;">Categories</MudText>
+               
+            <MudGrid Class="glass-category-grid" Justify="Justify.Center">
+                    @foreach (var category in CategoryList)
+                    {
+                        var icon = category.Name switch
+                        {
+                            "Science" => "🧪",
+                            "Space" => "🪐",
+                            "AI" => "🤖",
+                            "Technology" => "💻",
+                            _ => "🔹"
+                        };
+
+                        var glowClass = category.Name switch
+                        {
+                            "Science" => "glow-blue",
+                            "Space" => "glow-purple",
+                            "AI" => "glow-teal",
+                            "Technology" => "glow-teal",
+                            _ => "glow-blue"
+                        };
+
+                        <MudItem xs="12" sm="6">
+                        <MudCard Class="@($"glass-card-advanced {glowClass}")" @onclick="() => NavigateToCategory(category.Id)">
+                                <MudCardContent>
+                                    <div class="category-icon">@icon</div>
+                                    <MudText Typo="Typo.h6" Class="category-card">@category.Name</MudText>
+                                </MudCardContent>
+                            </MudCard>
+                        </MudItem>
+                    }
+            </MudGrid>
+        </div>
+                }
+                else
+                {
+                <MudText Typo="Typo.h2" Style="text-align: center; font-family: 'Times New Roman', Times, serif;" Class="mb-4 font-semibold">@SelectedCategory?.Name Blogs</MudText>
+
+                @if (FilteredBlogs.Count == 0)
+                {
+                    <MudText>No blogs found in this category.</MudText>
+                }
+                else
+                {
+                    <MudGrid>
+                         @foreach (var blog in FilteredBlogs)
+                         {
+                            <MudItem xs="12" sm="6" md="6" lg="6">
+                                <MudCard Class="blog-card-img" @onclick="@(() => NavigateToBlog(blog.Id))">
+                                    <img src="@(string.IsNullOrEmpty(blog.CoverImageUrl) ? "/images/blog-placeholder.jpg" : blog.CoverImageUrl)" class="card-img" />
+                                     <MudCardContent>
+                                        <MudText Typo="Typo.h3" Style="font-family: 'Times New Roman', Times, serif;">@blog.Title</MudText>
+                                        <MudText Typo="Typo.body1" Class="category-snippet">@blog.Snippet</MudText>
+                                     </MudCardContent>
+                                </MudCard>
+                           </MudItem>
+                         }
+                    </MudGrid>
+                }
+        
+    }
+</MudContainer>
+
+@code {
+    [Parameter] public Guid CategoryId { get; set; }
+
+    private List<Category> CategoryList = new();
+    private List<BlogPost> FilteredBlogs = new();
+    private List<BlogPost> Blogs = new();
+    private Category? SelectedCategory;
+    private bool IsLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CategoryId == Guid.Empty)
+            CategoryList = await CategoryService.GetAllCategoriesAsync();
+        else
+            await LoadCategoryBlogs();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        IsLoading = true;
+        try
+        {
+            if (CategoryId == Guid.Empty)
+            {
+                // Load all categories
+                CategoryList = await CategoryService.GetAllCategoriesAsync();
+            }
+            else
+            {
+                // Load selected category and blogs
+                SelectedCategory = await CategoryService.GetCategoryByIdAsync(CategoryId);
+                FilteredBlogs = await PostService.GetPostsByCategoryAsync(CategoryId);
+
+                if (FilteredBlogs.Count == 0)
+                {
+                    Snackbar.Add("No blogs found in this category.", Severity.Info);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading data: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            IsLoading = false;
+            StateHasChanged();
+        }
+    }
+
+
+    private async Task LoadCategoryBlogs()
+    {
+        SelectedCategory = await CategoryService.GetCategoryByIdAsync(CategoryId);
+        FilteredBlogs = await PostService.GetPostsByCategoryAsync(CategoryId);
+    }
+
+    private void NavigateToCategory(Guid id) => Navigation.NavigateTo($"/categories/{id}");
+    private void NavigateToBlog(Guid id) => Navigation.NavigateTo($"/blogs/{id}");
+}
+
+
+<style>
+    .hover-card {
+        cursor: pointer;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+        .hover-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+        }
+</style>
+
+
